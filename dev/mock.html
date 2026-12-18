@@ -1,0 +1,157 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <style>
+      :root {
+        --nt-font: system-ui, -apple-system, "Segoe UI", sans-serif;
+        --nt-font-size: 14px;
+        --nt-line-height: 1.4;
+        --nt-space: 12px;
+        --nt-radius: 12px;
+        --nt-radius-small: 4px;
+        --nt-surface: #fdfcff;
+        --nt-group: #ffffff;
+        --nt-text: #1b1b1f;
+        --nt-text-variant: #5f6368;
+        --nt-outline: #747775;
+        --nt-outline-variant: #e0e0e0;
+        --nt-primary: #0b57d0;
+        --nt-on-primary: #ffffff;
+        --nt-error: #c5221f;
+        --nt-chart-1: #1a73e8;
+        --nt-chart-2: #f9ab00;
+        --nt-chart-3: #188038;
+        --nt-chart-4: #9334e6;
+        --nt-chart-5: #d93025;
+      }
+      html[data-scheme="dark"] {
+        --nt-surface: #131316;
+        --nt-group: #1e1e22;
+        --nt-text: #e3e3e6;
+        --nt-text-variant: #aaaab0;
+        --nt-outline: #9aa0a6;
+        --nt-outline-variant: #3a3a40;
+        --nt-chart-1: #8ab4f8;
+        --nt-chart-2: #fdd663;
+        --nt-chart-3: #81c995;
+        --nt-chart-4: #c58af9;
+        --nt-chart-5: #f28b82;
+      }
+      body { margin: 0; background: var(--nt-surface); }
+      nt-segmented { display: inline-flex; border: 1px solid var(--nt-outline-variant); border-radius: 999px; overflow: hidden; }
+      nt-segmented button { border: 0; background: transparent; color: var(--nt-text); padding: 6px 14px; cursor: pointer; font: inherit; }
+      nt-segmented button[aria-pressed="true"] { background: var(--nt-primary); color: var(--nt-on-primary); }
+      nt-empty { display: block; text-align: center; padding: 32px; color: var(--nt-text-variant); }
+      nt-task { display: block; padding: 6px 8px; border-bottom: 0.5px solid var(--nt-outline-variant); }
+      nt-task::before { content: "○ "; color: var(--nt-outline); }
+    </style>
+  </head>
+  <body data-scheme="light" data-lang="zh" data-layout="wide">
+    <script>
+      // Controllable test data: change via query string ?lang=en&dark=1&narrow=1&empty=1&scale=day
+      const params = new URLSearchParams(location.search);
+      document.body.dataset.scheme = params.has("dark") ? "dark" : "light";
+      document.body.dataset.lang = params.get("lang") || "zh";
+      document.body.dataset.layout = params.has("narrow") ? "narrow" : "wide";
+
+      const F = (id, name, parent_id = null) => ({ id, name, parent_id, sort_key: 0, color: null, icon: null, description: "", created_at: 0, updated_at: 0 });
+      const T = (id, title, folder_id, start, due, status, extra = {}) => ({
+        id, number: 1, folder_id, title, description: "", done_at: null, dropped: false,
+        start, due: due ? { date: due } : null, tags: [], assignees: [], sort_key: 0,
+        created_at: 0, updated_at: 0, created_by: "u", updated_by: "u", created_via: null, updated_via: null,
+        status, ...extra,
+      });
+
+      const today = new Date();
+      const y = today.getFullYear(), m = String(today.getMonth() + 1).padStart(2, "0"), d = String(today.getDate()).padStart(2, "0");
+      const iso = (off) => { const x = new Date(y, today.getMonth(), today.getDate() + off); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, "0")}-${String(x.getDate()).padStart(2, "0")}`; };
+
+      const tasks = [
+        T("t1", "需求梳理与范围确认", "folder-a", iso(-12), iso(-7), "done"),
+        T("t2", "交互原型设计", "folder-a", iso(-6), iso(-1), "done"),
+        T("t3", "视觉稿与走查", "folder-a", iso(-2), iso(3), "ready"),
+        T("t4", "前端组件开发", "folder-a", iso(1), iso(8), "waiting"),
+        T("t5", "后端接口联调", "folder-b", iso(4), iso(11), "ready", { repeat: undefined }),
+        T("t6", "全链路测试", "folder-a", iso(9), iso(14), "ready"),
+        T("t7", "灰度发布", "folder-a", iso(6), iso(6), "ready"),
+        T("t8", "逾期的事项", "folder-a", iso(-9), iso(-3), "ready"),
+        T("t9", "只设了截止的事", "folder-a", null, iso(10), "ready"),
+        T("t10", "没有截止日期的事项", "folder-a", null, null, "ready"),
+        T("t11", "子文件夹里的任务", "folder-b", iso(2), iso(5), "ready"),
+        T("t12", "等待中的长任务", "folder-a", iso(-4), iso(16), "waiting"),
+        T("t13", "重复性事项（画当前一次）", "folder-a", iso(0), iso(4), "ready", { due: { date: iso(4), repeat: { every: 1, unit: "week", from: "due_date" } } }),
+      ];
+      if (params.has("empty")) tasks.length = 0;
+      if (params.has("many")) {
+        const n = Number(params.get("many"));
+        for (let i = 0; i < n; i++) {
+          tasks.push(T(`bulk-${i}`, `批量事项 ${i}`, "folder-a", iso(i % 10 - 5), iso(i % 20 + 2), "ready"));
+        }
+      }
+
+      const data = {
+        user: "tester", folders: [F("folder-a", "项目 A"), F("folder-b", "子文件夹", "folder-a"), F("folder-c", "别的项目")],
+        tasks,
+        dependencies: tasks.length ? [
+          { before: "t1", after: "t2", created_at: 0 },
+          { before: "t2", after: "t3", created_at: 0 },
+          { before: "t3", after: "t4", created_at: 0 },
+          { before: "t4", after: "t5", created_at: 0 },
+          { before: "t5", after: "t6", created_at: 0 },
+          { before: "t7", after: "t6", created_at: 0 },
+        ] : [],
+        completions: [], shares: [], people: [], attachments: [],
+      };
+
+      window.__data = data;
+      window.__today = `${y}-${m}-${d}`;
+      window.nt = {
+        context: {
+          plugin: "suibing06/nexttodo-gantt", place: "view", id: "gantt", folder: "folder-a",
+          user: "tester", language: document.body.dataset.lang,
+          theme: { base: "default", controls: "default", motion: "default", dark: params.has("dark") },
+          layout: document.body.dataset.layout,
+          can: { notify: true, notifyActions: false, notifyWindow: false, paste: false, share: false, vibrate: false, keepAwake: false, location: false },
+        },
+        data: async () => data,
+        on: () => () => {},
+        apply: async (ops) => {
+          window.__applied = (window.__applied || []).concat(ops);
+          for (const op of ops) {
+            if (op.op === "task.update") {
+              const task = data.tasks.find((t) => t.id === op.id);
+              if (!task) continue;
+              if (op.start !== undefined) task.start = op.start;
+              if (op.due !== undefined) task.due = op.due;
+            } else if (op.op === "dep.add") {
+              data.dependencies.push({ before: op.before, after: op.after, created_at: 0 });
+            } else if (op.op === "dep.remove") {
+              const i = data.dependencies.findIndex((d) => d.before === op.before && d.after === op.after);
+              if (i >= 0) data.dependencies.splice(i, 1);
+            }
+          }
+        },
+        ui: {
+          toast: (s) => { const n = document.createElement("div"); n.id = "toast"; n.textContent = String(s); document.body.append(n); },
+          confirm: async () => true,
+        },
+        format: { date: (s) => s, due: () => "", markdown: (s) => s },
+        dates: { next: async () => null, times: async () => [], day: async () => ({}) },
+        id: () => "new-id",
+        storage: {
+          _v: params.has("guide") ? {} : { "guide-seen": true },
+          get: async (k) => window.nt.storage._v[k] ?? null,
+          set: async (k, v) => { window.nt.storage._v[k] = v; },
+          remove: async (k) => { delete window.nt.storage._v[k]; },
+          keys: async () => Object.keys(window.nt.storage._v),
+        },
+      };
+
+      // The real plugin writes these; in the harness we mirror them onto <html> for CSS.
+      new MutationObserver(() => {}).observe(document.body, { attributes: true });
+      document.documentElement.dataset.scheme = document.body.dataset.scheme;
+    </script>
+    <!--INJECT_PLUGIN-->
+  </body>
+</html>

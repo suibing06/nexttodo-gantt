@@ -1,6 +1,443 @@
-#list {
+/* Every colour, font, radius and space comes from NextTodo's theme. */
+#app {
   margin: var(--nt-space);
+  font-family: var(--nt-font);
+  font-size: var(--nt-font-size);
+  line-height: var(--nt-line-height);
+  color: var(--nt-text);
+  display: flex;
+  flex-direction: column;
+  gap: var(--nt-space);
+  min-width: 0;
+}
+
+.toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--nt-space);
+}
+
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--nt-space);
+  color: var(--nt-text-variant);
+  font-size: 0.85em;
+}
+
+.legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: calc(var(--nt-space) / 3);
+  white-space: nowrap;
+}
+
+.legend-dot {
+  width: 0.75em;
+  height: 0.75em;
+  border-radius: 50%;
+  display: inline-block;
+}
+
+.body {
+  min-width: 0;
+}
+
+.gantt {
+  display: flex;
   border-radius: var(--nt-radius);
   background: var(--nt-group);
   overflow: hidden;
+}
+
+.labels-col {
+  flex: 0 0 168px;
+  border-right: 0.5px solid var(--nt-outline-variant);
+  position: sticky;
+  left: 0;
+  z-index: 3;
+  background: var(--nt-group);
+}
+
+.labels-head {
+  display: flex;
+  align-items: flex-end;
+  padding: calc(var(--nt-space) / 2);
+  color: var(--nt-text-variant);
+  font-size: 0.85em;
+  border-bottom: 0.5px solid var(--nt-outline-variant);
+  box-sizing: border-box;
+}
+
+.label-row {
+  display: flex;
+  align-items: center;
+  gap: calc(var(--nt-space) / 2);
+  padding: 0 calc(var(--nt-space) / 2);
+  box-sizing: border-box;
+  border-bottom: 0.5px solid var(--nt-outline-variant);
+}
+
+.label-row:last-child {
+  border-bottom: 0;
+}
+
+.label-title {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.label-away {
+  flex: 0 0 auto;
+  font-size: 0.75em;
+  color: var(--nt-text-variant);
+  border: 0.5px solid var(--nt-outline-variant);
+  border-radius: var(--nt-radius-small);
+  padding: 0 calc(var(--nt-space) / 3);
+}
+
+.chart-scroll {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+}
+
+.canvas {
+  position: relative;
+}
+
+.axis {
+  position: relative;
+  border-bottom: 0.5px solid var(--nt-outline-variant);
+}
+
+.axis-months,
+.axis-ticks {
+  position: absolute;
+  inset: 0;
+}
+
+.axis-month {
+  position: absolute;
+  top: 0;
+  height: 50%;
+  display: flex;
+  align-items: center;
+  padding-left: calc(var(--nt-space) / 2);
+  box-sizing: border-box;
+  font-size: 0.85em;
+  color: var(--nt-text-variant);
+  border-left: 0.5px solid var(--nt-outline-variant);
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+.axis-tick {
+  position: absolute;
+  bottom: 0;
+  height: 50%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  border-left: 0.5px solid var(--nt-outline-variant);
+  overflow: hidden;
+}
+
+.tick-main {
+  font-size: 0.8em;
+  line-height: 1.1;
+}
+
+.tick-sub {
+  font-size: 0.7em;
+  line-height: 1.1;
+  color: var(--nt-text-variant);
+}
+
+.tick-sub.weekend {
+  color: var(--nt-error);
+}
+
+.weekdays {
+  display: flex;
+  width: 100%;
+  justify-content: space-around;
+}
+
+.weekdays i {
+  font-style: normal;
+  font-size: 0.85em;
+}
+
+.plot {
+  position: relative;
+}
+
+.plot-grid {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.grid-line {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  border-left: 0.5px solid var(--nt-outline-variant);
+}
+
+.today-line {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 1px;
+  background: var(--nt-error);
+  pointer-events: none;
+  z-index: 2;
+}
+
+.bar {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  gap: calc(var(--nt-space) / 3);
+  padding: 0 calc(var(--nt-space) / 2);
+  box-sizing: border-box;
+  border-radius: 6px;
+  color: var(--nt-on-primary);
+  overflow: visible;
+  z-index: 3;
+  transition: filter 120ms ease;
+  touch-action: none;
+}
+
+.bar:hover {
+  filter: brightness(1.08);
+}
+
+.bar-title {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.85em;
+}
+
+.bar-days {
+  flex: 0 0 auto;
+  font-size: 0.75em;
+  opacity: 0.85;
+  white-space: nowrap;
+}
+
+.handle {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 10px;
+  z-index: 2;
+  cursor: ew-resize;
+  opacity: 0;
+  transition: opacity 120ms ease;
+  background: var(--nt-on-primary);
+}
+
+.handle-start { left: 0; border-radius: 6px 0 0 6px; }
+.handle-end { right: 0; border-radius: 0 6px 6px 0; }
+.bar:hover .handle { opacity: 0.55; }
+.bar.dragging { opacity: 0.45; }
+
+.drag-ghost {
+  position: absolute;
+  border: 1px dashed var(--nt-primary);
+  border-radius: 6px;
+  background: var(--nt-primary-container);
+  opacity: 0.6;
+  pointer-events: none;
+  z-index: 2;
+}
+
+.drag-ghost.invalid { border-color: var(--nt-error); background: var(--nt-error-container); }
+
+.drag-tip {
+  position: fixed;
+  z-index: 999;
+  padding: 4px 8px;
+  border-radius: var(--nt-radius-small);
+  background: var(--nt-inverse-surface);
+  color: var(--nt-on-inverse-surface);
+  font-family: var(--nt-font);
+  font-size: 0.8em;
+  pointer-events: none;
+  white-space: nowrap;
+}
+
+.drag-tip.invalid { background: var(--nt-error); color: var(--nt-on-primary); }
+
+.connect-dot {
+  position: absolute;
+  right: -4px;
+  top: -6px;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--nt-surface);
+  border: 1px solid var(--nt-outline);
+  opacity: 0;
+  cursor: crosshair;
+  z-index: 3;
+  touch-action: none;
+  pointer-events: none;
+}
+
+.bar:hover .connect-dot { pointer-events: auto; }
+
+.bar:hover .connect-dot { opacity: 1; }
+
+.bar.link-target { outline: 2px solid var(--nt-primary); outline-offset: 1px; }
+.bar.link-bad { outline: 2px solid var(--nt-error); outline-offset: 1px; opacity: 0.6; }
+
+.link-preview {
+  stroke: var(--nt-primary);
+  stroke-width: 2;
+  stroke-dasharray: 5 4;
+  pointer-events: none;
+}
+
+.link-preview.invalid { stroke: var(--nt-error); }
+
+.arrow-hit {
+  fill: none;
+  stroke: transparent;
+  stroke-width: 12;
+  pointer-events: stroke;
+  cursor: pointer;
+}
+
+.arrow.clickable { pointer-events: none; }
+
+.arrows {
+  position: absolute;
+  top: 0;
+  left: 0;
+  pointer-events: none;
+  z-index: 2; /* below bars (3) so hit areas don't block bar hover/drag */
+}
+
+/* Bar content must still clip; the bar's own title/days are clipped by an inner layer. */
+.bar-title,
+.bar-days {
+  position: relative;
+  z-index: 1;
+}
+
+.arrow {
+  fill: none;
+  stroke: var(--nt-outline);
+  stroke-width: 1.5;
+}
+
+.arrow.away {
+  stroke-dasharray: 5 4;
+}
+
+.arrow-head {
+  fill: var(--nt-outline);
+}
+
+.empty-box {
+  border-radius: var(--nt-radius);
+  background: var(--nt-group);
+  padding: calc(var(--nt-space) * 2);
+}
+
+.empty-sub {
+  display: block;
+  color: var(--nt-text-variant);
+  font-size: 0.85em;
+}
+
+.no-due {
+  border-radius: var(--nt-radius);
+  background: var(--nt-group);
+  padding: var(--nt-space);
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--nt-space) / 2);
+}
+
+.no-due-title {
+  margin: 0;
+  font-size: 0.9em;
+  color: var(--nt-text-variant);
+  font-weight: 500;
+}
+
+.more-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--nt-space);
+  padding: calc(var(--nt-space) / 2);
+}
+
+.more-count {
+  color: var(--nt-text-variant);
+  font-size: 0.85em;
+}
+
+.more-button {
+  border: 0.5px solid var(--nt-outline-variant);
+  border-radius: var(--nt-radius-button);
+  background: var(--nt-group);
+  color: var(--nt-primary);
+  font: inherit;
+  padding: 8px 16px;
+  cursor: pointer;
+}
+
+.guide {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--nt-press);
+}
+
+.guide-card {
+  width: min(420px, 90%);
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--nt-space) / 2);
+  padding: calc(var(--nt-space) * 2);
+  border-radius: var(--nt-radius);
+  background: var(--nt-group);
+  color: var(--nt-text);
+  font-family: var(--nt-font);
+}
+
+.guide-title { margin: 0 0 calc(var(--nt-space) / 2); font-size: 1.15em; }
+.guide-line { display: flex; gap: calc(var(--nt-space) / 2); align-items: baseline; }
+.guide-mark { color: var(--nt-primary); }
+.guide-card nt-button { align-self: flex-end; margin-top: var(--nt-space); }
+
+#app[data-layout="narrow"] .labels-col {
+  flex-basis: 104px;
+}
+
+#app[data-layout="narrow"] .legend {
+  display: none;
+}
+
+#app[data-layout="narrow"] .label-away {
+  display: none;
 }

@@ -1,0 +1,62 @@
+/**
+ * Calendar-day math. A "day" is an integer count of UTC midnights, so a difference is always a
+ * whole number of calendar days: no milliseconds, no daylight-saving or timezone drift.
+ * "Today" however comes from the device's local clock, never toISOString() (UTC).
+ */
+
+const DAY = 86_400_000;
+
+const pad = (n: number) => String(n).padStart(2, "0");
+
+/** `YYYY-MM-DD` → integer day number. Pure calendar conversion, independent of the local zone. */
+export function dayOf(iso: string): number {
+  const [y, m, d] = iso.split("-").map(Number);
+  return Math.floor(Date.UTC(y, m - 1, d) / DAY);
+}
+
+/** Integer day number → `YYYY-MM-DD`. */
+export function isoOf(day: number): string {
+  const d = new Date(day * DAY);
+  return `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())}`;
+}
+
+/** Today on this device as `YYYY-MM-DD`, from local fields. */
+export function todayISO(): string {
+  const now = new Date();
+  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+}
+
+export function todayNumber(): number {
+  return dayOf(todayISO());
+}
+
+/** 0 = Sunday … 6 = Saturday. */
+export function weekdayOf(day: number): number {
+  return new Date(day * DAY).getUTCDay();
+}
+
+/** The Monday of the week containing `day`, using Monday-based weeks. */
+export function mondayOf(day: number): number {
+  return day - ((weekdayOf(day) + 6) % 7);
+}
+
+/** The first day of the month containing `day`. */
+export function monthStartOf(day: number): number {
+  const d = new Date(day * DAY);
+  return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), 1) / DAY;
+}
+
+/** The first day of the month after the one containing `day`. */
+export function nextMonthStartOf(day: number): number {
+  const d = new Date(day * DAY);
+  return Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 1) / DAY;
+}
+
+export function addDays(day: number, n: number): number {
+  return day + n;
+}
+
+/** Inclusive day count from `from` to `to`. */
+export function spanDays(from: number, to: number): number {
+  return to - from + 1;
+}

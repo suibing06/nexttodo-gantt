@@ -1,36 +1,24 @@
-# NextTodo plugin template
+# Gantt Chart
 
 [简体中文](README.md)
 
-A start for writing [NextTodo](https://github.com/JunieXD/NextTodo) plugins with TypeScript and Vite. It is a plugin itself, "Due today": a page listing the tasks due today or overdue.
+See a folder on a timeline: drag bars to reschedule, draw links to set dependencies, and take in a whole project at a glance. In any folder, switch to "Gantt Chart" next to List and Graph.
 
-`README.md` and `README.en.md` go into the plugin's package and show in NextTodo's install dialog and the plugin's details, in the interface's language. Once your plugin is written, put its introduction there: only the first 4 lines show at first, so start with what it does (the title it starts with and the links to other languages don't show), and leave notes for developers to the end. The full guide is [Write a plugin](https://juniexd.github.io/NextTodo/en/guide/plugins) on the website.
+Bars sit on a date scale from each task's start to its due date, with day, week and month levels and a line marking today. Dependencies are arrows from the predecessor's right end to the successor's left end; links across folders are dashed. Tasks with no due date are listed below the chart.
 
-## Getting started
+## Development
 
-You need Node.js 22.12 or later.
-
-1. On GitHub, click "Use this template" to make your own repository, and clone it.
-2. Edit `plugin.json`: the name, description, author, categories, permissions and pages. VS Code suggests and checks its fields.
-3. `npm install`, then `npm run build`, which makes `dist/plugin.zip`.
-4. In NextTodo, pick it in Settings → Plugins → Add plugin → Install from file to see it.
-5. To see your changes as you write: `npm run dev`, then turn on Developer mode in Settings → Plugins on the web or in the desktop app; it reloads a few seconds after you change the code. After changing `plugin.json`, build and install from the file again; on a phone, do that after every change.
-
-The page is `index.html` and `src/`. Build the interface with the components NextTodo puts in the page (`<nt-button>`, `<nt-row>`, `<nt-task>` and others) and the theme variables starting with `--nt-`: it then follows NextTodo's theme, light or dark and text size.
-
-## Releasing
-
-The repository needs to be public for others to install from GitHub.
-
-1. Change `version` in `plugin.json` and commit; keep `package-lock.json` and commit it too, as releasing installs from it.
-2. Tag and push; the tag's message is what's new: `git tag -a v1.0.1 -m "Fixed …"`, `git push origin v1.0.1`.
-3. GitHub Actions checks it and makes a Release with `plugin.zip`. Anyone can then install it by pasting the repository's address in Add plugin, and it updates itself daily.
-4. To be on the community list, before tagging update to the newest check tool with `npm i -D @nexttodo/plugin@latest` (the list checks with the newest, and its rules grow), publish once `npm run check -- --strict` has nothing to say, then open a PR to [nexttodo-plugins](https://github.com/JunieXD/nexttodo-plugins).
-
-## Commands
+You need Node.js 22.12 or later. With `npm install` done, `npm run build` makes `dist/plugin.zip`; install it in NextTodo under Settings → Plugins → Add plugin → Install from file. For live changes use `npm run dev` and turn on Developer mode in Settings → Plugins.
 
 | Command | What it does |
 |---|---|
-| `npm run dev` | Builds again whenever a file changes, for NextTodo's developer mode at `http://127.0.0.1:5174` |
-| `npm run build` | Checks the types and makes `dist/plugin.zip` |
-| `npm run check` | Checks the package; with `-- --strict` it also fails on what goes against the rules for plugins, as the community list checks |
+| `npm run dev` | Rebuilds on change for NextTodo's developer mode |
+| `npm run build` | Type-checks and makes `dist/plugin.zip` |
+| `npm run check -- --strict` | Strict check against the community list's rules |
+
+`dev/` holds mock data and scripts for local browser testing; it is not packaged.
+
+## Known limits
+
+- A bar shows a task's current start and due dates; future occurrences of repeating tasks are not drawn.
+- Whether a date change applies to one occurrence or all later ones is decided by NextTodo when the change is saved.
