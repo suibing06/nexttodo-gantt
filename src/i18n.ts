@@ -7,6 +7,7 @@ export function text(lang: "zh" | "en") {
     scaleMonth: zh ? "月" : "Month",
     scaleLabel: zh ? "时间刻度" : "Time scale",
     taskColumn: zh ? "事项" : "Task",
+    allFolders: zh ? "全部文件夹" : "All folders",
     duration: (n: number) => (zh ? `${n} 天` : `${n}d`),
     today: zh ? "今天" : "Today",
     noDue: zh ? "无截止" : "No due date",

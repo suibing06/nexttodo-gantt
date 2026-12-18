@@ -5,19 +5,27 @@
     "en": "See a folder on a timeline: drag bars to reschedule, draw links to set dependencies."
   },
   "author": { "name": "suibing06", "url": "https://github.com/suibing06" },
-  "version": "1.0.0",
+  "version": "1.0.1",
   "api": "1.0",
   "categories": ["view", "tool"],
   "icon": "icon.svg",
   "screenshots": [
     "screenshots/01-week-zh-light.png",
-    "screenshots/02-week-en-dark.png",
-    "screenshots/03-day-zh.png",
-    "screenshots/04-month-zh.png",
-    "screenshots/07-dragging.png"
+    "screenshots/09-root-all.png",
+    "screenshots/07-dragging.png",
+    "screenshots/08-linking.png",
+    "screenshots/05-narrow-zh.png"
   ],
   "screens": ["phone", "computer"],
   "permissions": ["read", "write"],
+  "pages": [
+    {
+      "id": "gantt-all",
+      "title": { "zh": "甘特图", "en": "Gantt Chart" },
+      "icon": "icon.svg",
+      "file": "index.html"
+    }
+  ],
   "views": [
     {
       "id": "gantt",

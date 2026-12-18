@@ -81,6 +81,7 @@
         T("t11", "子文件夹里的任务", "folder-b", iso(2), iso(5), "ready"),
         T("t12", "等待中的长任务", "folder-a", iso(-4), iso(16), "waiting"),
         T("t13", "重复性事项（画当前一次）", "folder-a", iso(0), iso(4), "ready", { due: { date: iso(4), repeat: { every: 1, unit: "week", from: "due_date" } } }),
+        T("t14", "别的文件夹的事项", "folder-c", iso(3), iso(7), "ready"),
       ];
       if (params.has("empty")) tasks.length = 0;
       if (params.has("many")) {
@@ -108,7 +109,10 @@
       window.__today = `${y}-${m}-${d}`;
       window.nt = {
         context: {
-          plugin: "suibing06/nexttodo-gantt", place: "view", id: "gantt", folder: "folder-a",
+          plugin: "suibing06/nexttodo-gantt",
+          place: params.has("root") ? "page" : "view",
+          id: params.has("root") ? "gantt-all" : "gantt",
+          folder: params.has("root") ? undefined : "folder-a",
           user: "tester", language: document.body.dataset.lang,
           theme: { base: "default", controls: "default", motion: "default", dark: params.has("dark") },
           layout: document.body.dataset.layout,

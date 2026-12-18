@@ -19,6 +19,21 @@
   gap: var(--nt-space);
 }
 
+.toolbar-left {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--nt-space);
+}
+
+.scope {
+  color: var(--nt-primary);
+  font-size: 0.85em;
+  padding: 2px 8px;
+  border-radius: var(--nt-radius-small);
+  background: var(--nt-primary-container);
+}
+
 .legend {
   display: flex;
   flex-wrap: wrap;

@@ -289,7 +289,7 @@ async function draw() {
   drawing = true;
   try {
     const [data, context] = await Promise.all([nt.data(), Promise.resolve(nt.context)]);
-    const model = buildModel(data, nt.context.folder, scale);
+    const model = buildModel(data, context.folder, scale);
     const t = text(nt.context.language);
     app.dataset.layout = context.layout;
     app.dataset.theme = context.theme.base;
@@ -305,7 +305,10 @@ async function draw() {
       scale = (segmented.value as Scale) || "week";
       void draw();
     });
-    toolbar.append(segmented, legend(t));
+    const left = el("div", "toolbar-left");
+    left.append(segmented);
+    if (!context.folder) left.append(el("span", "scope", t.allFolders));
+    toolbar.append(left, legend(t));
 
     const narrow = context.layout === "narrow";
     const { view, more } = pageModel(model, visible);

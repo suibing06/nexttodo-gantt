@@ -1,5 +1,5 @@
 {
-  "name": "nexttodo-plugin-template",
+  "name": "nexttodo-gantt",
   "private": true,
   "type": "module",
   "scripts": {
