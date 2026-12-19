@@ -1,0 +1,72 @@
+import type { ShowFilter, TickChoice } from "./model.js";
+import { clampEvery } from "./model.js";
+
+/** Chart parameters the user can tune in the options card; kept across sessions. */
+export type RowSize = "compact" | "normal" | "roomy";
+
+export interface Params {
+  tick: TickChoice;
+  /** Days between ticks when tick is "custom". */
+  custom: number;
+  row: RowSize;
+  /** Which tasks the chart draws: each status on its own, plus repeating tasks. */
+  show: ShowFilter;
+}
+
+/** Row pitch in pixels for each height preset (bar height = pitch − 10). */
+export const ROW_H: Record<RowSize, number> = { compact: 26, normal: 32, roomy: 40 };
+
+export const SHOW_DEFAULT: ShowFilter = { done: true, doing: true, todo: true, overdue: true, repeat: true };
+
+export const PARAMS_DEFAULT: Params = { tick: "auto", custom: 7, row: "normal", show: SHOW_DEFAULT };
+
+const KEY = "gantt-params";
+const TICKS: TickChoice[] = ["auto", "day", "week", "month", "year", "custom"];
+const ROWS: RowSize[] = ["compact", "normal", "roomy"];
+
+const flag = (v: unknown, fallback: boolean): boolean => (typeof v === "boolean" ? v : fallback);
+
+/** Anything saved earlier is untrusted: keep only known values, fall back per field. */
+function normalize(saved: unknown): Params {
+  const s = (saved !== null && typeof saved === "object" ? saved : {}) as Partial<Omit<Params, "show">> & {
+    showDone?: unknown;
+    show?: unknown;
+  };
+  // Saves from before the per-status switches only had `showDone`; carry it into the new filter.
+  const legacyDone = flag(s.showDone, SHOW_DEFAULT.done);
+  const show = (s.show !== null && typeof s.show === "object" ? s.show : {}) as Partial<ShowFilter>;
+  return {
+    tick: TICKS.includes(s.tick as TickChoice) ? (s.tick as TickChoice) : PARAMS_DEFAULT.tick,
+    custom: typeof s.custom === "number" ? clampEvery(s.custom) : PARAMS_DEFAULT.custom,
+    row: ROWS.includes(s.row as RowSize) ? (s.row as RowSize) : PARAMS_DEFAULT.row,
+    show: {
+      done: flag(show.done, legacyDone),
+      doing: flag(show.doing, SHOW_DEFAULT.doing),
+      todo: flag(show.todo, SHOW_DEFAULT.todo),
+      overdue: flag(show.overdue, SHOW_DEFAULT.overdue),
+      repeat: flag(show.repeat, SHOW_DEFAULT.repeat),
+    },
+  };
+}
+
+/** A fresh copy of the defaults (never share the nested `show` map). */
+export function defaultParams(): Params {
+  return { ...PARAMS_DEFAULT, show: { ...SHOW_DEFAULT } };
+}
+
+/** Load saved parameters, normalising each field. Falls back to defaults on any error. */
+export async function loadParams(): Promise<Params> {
+  try {
+    return normalize(await nt.storage.get(KEY));
+  } catch {
+    return defaultParams();
+  }
+}
+
+export async function saveParams(params: Params): Promise<void> {
+  try {
+    await nt.storage.set(KEY, { ...params, show: { ...params.show } });
+  } catch {
+    // The change still applies for this session; only persistence failed.
+  }
+}

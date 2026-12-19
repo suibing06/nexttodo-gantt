@@ -1,124 +1,99 @@
+// Drag: move a whole bar, resize one end, reject start > due, all through the real pointer events.
 import { chromium } from "playwright";
+const BASE = `http://127.0.0.1:${process.env.GANTT_PORT || "8899"}`;
 
 const browser = await chromium.launch({ channel: "msedge" });
 const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
-await page.goto("http://127.0.0.1:8899/dev/test.html", { waitUntil: "networkidle" });
+const errors = [];
+page.on("pageerror", (e) => errors.push(e.message));
+await page.goto(`${BASE}/dev/test.html`, { waitUntil: "networkidle" });
 await page.waitForTimeout(300);
 
-const results = [];
-function check(name, ok, detail) {
-  results.push({ name, ok, detail });
-  console.log(`${ok ? "OK  " : "FAIL"} ${name}${detail ? ` — ${detail}` : ""}`);
+let failed = false;
+function check(name, ok, detail = "") {
+  console.log(`${ok ? "PASS" : "FAIL"} ${name}${detail ? ` — ${detail}` : ""}`);
+  if (!ok) failed = true;
 }
 
-// Find a bar by its task id
-async function barBox(id) {
-  const el = page.locator(`.bar[data-task="${id}"]`);
-  await el.scrollIntoViewIfNeeded();
-  return el.boundingBox();
-}
+const px = await page.evaluate(() => {
+  const bar = document.querySelector('.bar[data-task="t3"]');
+  return parseFloat(bar.style.width) / 7; // 拍摄排期 is 7 days inclusive (-5..1)
+});
 
-async function drag(id, dx, from = "body") {
+async function dragBar(id, deltaDays, edge = "body") {
   const el = page.locator(`.bar[data-task="${id}"]`);
   await el.scrollIntoViewIfNeeded();
   const box = await el.boundingBox();
-  let x = box.x + box.width / 2, y = box.y + box.height / 2;
-  if (from === "start") { x = box.x + 3; y = box.y + box.height / 2; }
-  if (from === "end") { x = box.x + box.width - 3; y = box.y + box.height / 2; }
+  let x = box.x + box.width / 2;
+  let y = box.y + box.height / 2;
+  if (edge === "start") x = box.x + 2;
+  if (edge === "due") x = box.x + box.width - 2;
   await page.mouse.move(x, y);
   await page.mouse.down();
-  await page.mouse.move(x + dx, y, { steps: 8 });
-  const ghost = await page.locator(".drag-ghost").count();
-  const tip = await page.locator(".drag-tip").count();
+  await page.mouse.move(x + deltaDays * px, y, { steps: 8 });
+  const seen = await page.evaluate(() => ({
+    ghost: document.querySelectorAll(".drag-ghost").length,
+    ghostInvalid: document.querySelectorAll(".drag-ghost.invalid").length,
+    tip: document.querySelector(".drag-tip")?.textContent ?? "",
+  }));
   await page.mouse.up();
-  await page.waitForTimeout(200);
-  return { ghost, tip };
+  await page.waitForTimeout(250);
+  return seen;
 }
 
-// 1. Move whole bar by +3 days (week scale = 22px/day)
-await page.evaluate(() => { window.__applied = []; });
-let before = await page.evaluate(() => {
-  const t = window.__data.tasks.find(t => t.id === "t3");
-  return { start: t.start, due: t.due.date };
-});
-let vis = await drag("t3", 66, "body");
-let after = await page.evaluate(() => {
-  const t = window.__data.tasks.find(t => t.id === "t3");
-  return { start: t.start, due: t.due.date, ops: window.__applied };
-});
-check("whole bar moves start and due by same days", after.start !== before.start && after.due !== before.due, `${before.start}/${before.due} → ${after.start}/${after.due}`);
-check("one task.update op committed", after.ops.length === 1 && after.ops[0].op === "task.update", JSON.stringify(after.ops));
-check("drag shows ghost and tooltip", vis.ghost === 1 && vis.tip === 1);
-check("toast shown", await page.locator("#toast").count() >= 1);
+const task = (id) =>
+  page.evaluate(
+    (tid) => {
+      const t = window.__data.tasks.find((x) => x.id === tid);
+      return { start: t.start, due: t.due?.date ?? null, ops: (window.__applied || []).slice() };
+    },
+    id,
+  );
 
-// 2. Left handle changes only start (t12 has no predecessor)
-await page.evaluate(() => { window.__applied = []; });
-before = await page.evaluate(() => {
-  const t = window.__data.tasks.find(t => t.id === "t12");
-  return { start: t.start, due: t.due.date };
+// 1. Move whole bar +3 days
+await page.evaluate(() => {
+  window.__applied = [];
+  document.querySelectorAll("#toast").forEach((n) => n.remove());
 });
-await drag("t12", 44, "start");
-after = await page.evaluate(() => {
-  const t = window.__data.tasks.find(t => t.id === "t12");
-  return { start: t.start, due: t.due.date };
-});
-check("left handle changes only start", after.start !== before.start && after.due === before.due, `${before.start}/${before.due} → ${after.start}/${after.due}`);
+const before3 = await task("t3");
+const seen3 = await dragBar("t3", 3, "body");
+const after3 = await task("t3");
+const dayDiff = (a, b) => Math.round((Date.parse(b) - Date.parse(a)) / 86400000);
+check(
+  "whole bar moves start and due by 3 days",
+  dayDiff(before3.start, after3.start) === 3 && dayDiff(before3.due, after3.due) === 3,
+  `${before3.start}/${before3.due} → ${after3.start}/${after3.due}`,
+);
+check("one task.update op committed", after3.ops.length === 1 && after3.ops[0].op === "task.update", JSON.stringify(after3.ops));
+check("ghost and tip visible while dragging", seen3.ghost === 1 && seen3.tip.length > 0, seen3.tip);
+check("toast after drop", (await page.locator("#toast").count()) === 1 && ((await page.locator("#toast").textContent()) || "").includes("可撤销"));
 
-// 3. Right handle changes only due
-await page.evaluate(() => { window.__applied = []; });
-before = await page.evaluate(() => {
-  const t = window.__data.tasks.find(t => t.id === "t9");
-  return { start: t.start, due: t.due.date };
+// 2. Drag right edge += 2 days: only due changes
+await page.evaluate(() => {
+  window.__applied = [];
 });
-await drag("t9", 44, "end");
-after = await page.evaluate(() => {
-  const t = window.__data.tasks.find(t => t.id === "t9");
-  return { start: t.start, due: t.due.date };
-});
-check("right handle changes only due", after.start === before.start && after.due !== before.due, `${before.start}/${before.due} → ${after.start}/${after.due}`);
+const before4 = await task("t4");
+await dragBar("t4", 2, "due");
+const after4 = await task("t4");
+check("right edge changes only due", after4.start === before4.start && after4.due !== before4.due, `${before4.start}/${before4.due} → ${after4.start}/${after4.due}`);
 
-// 4. start > due rejected (bounce back)
-await page.evaluate(() => { window.__applied = []; });
-before = await page.evaluate(() => {
-  const t = window.__data.tasks.find(t => t.id === "t7"); // 1-day bar
-  return { start: t.start, due: t.due.date };
+// 3. Drag left edge of t6 (13..14) +5 days: would pass due → rejected, nothing written
+await page.evaluate(() => {
+  window.__applied = [];
+  document.querySelectorAll("#toast").forEach((n) => n.remove());
 });
-await drag("t7", 88, "start"); // start moved 4 days past due
-after = await page.evaluate(() => {
-  const t = window.__data.tasks.find(t => t.id === "t7");
-  return { start: t.start, due: t.due.date, ops: window.__applied };
-});
-check("start > due rejected", after.start === before.start && after.ops.length === 0, `${before.start}/${before.due} → ${after.start}/${after.due}`);
+const before6 = await task("t6");
+const seen6 = await dragBar("t6", 5, "start");
+const after6 = await task("t6");
+check("invalid drag shows invalid ghost", seen6.ghostInvalid === 1 && /不能晚于截止|after due/.test(seen6.tip), seen6.tip);
+check("invalid drag writes nothing", after6.ops.length === 0 && after6.start === before6.start && after6.due === before6.due);
+check("invalid drag explains via toast", ((await page.locator("#toast").textContent()) || "").includes("开始不能晚于截止"));
 
-// 5. predecessor constraint rejected (t3 has predecessor t2)
-await page.evaluate(() => { window.__applied = []; });
-before = await page.evaluate(() => {
-  const t = window.__data.tasks.find(t => t.id === "t3");
-  return { start: t.start, due: t.due.date };
-});
-await drag("t3", -220, "body"); // drag way before predecessor
-after = await page.evaluate(() => {
-  const t = window.__data.tasks.find(t => t.id === "t3");
-  return { start: t.start, due: t.due.date, ops: window.__applied };
-});
-check("predecessor constraint rejected", after.start === before.start && after.ops.length === 0, `${before.start}/${before.due} → ${after.start}/${after.due}`);
+// 4. Hit areas of the edge grips exist on desktop, and bars take the pointer for dragging
+check("bars carry edge grips on desktop", (await page.locator(".bar .edge-l").count()) === (await page.locator(".bar").count()));
+const touchAction = await page.evaluate(() => getComputedStyle(document.querySelector(".bar")).touchAction);
+check("desktop bars disable touch panning while dragging", touchAction === "none", touchAction);
+check("no page errors", errors.length === 0, errors.join(" | "));
 
-// 6. narrow layout: no drag
-const narrow = await browser.newPage({ viewport: { width: 420, height: 800 } });
-await narrow.goto("http://127.0.0.1:8899/dev/test.html?narrow=1", { waitUntil: "networkidle" });
-await narrow.waitForTimeout(200);
-const handlers = await narrow.evaluate(() => document.querySelectorAll(".bar").length);
-const narrowBar = narrow.locator(".bar").first();
-await narrowBar.scrollIntoViewIfNeeded();
-const nb = await narrowBar.boundingBox();
-await narrow.mouse.move(nb.x + nb.width/2, nb.y + nb.height/2);
-await narrow.mouse.down();
-await narrow.mouse.move(nb.x + nb.width/2 + 66, nb.y + nb.height/2, { steps: 5 });
-const narrowGhost = await narrow.locator(".drag-ghost").count();
-await narrow.mouse.up();
-check("narrow layout has no drag", handlers > 0 && narrowGhost === 0, `bars=${handlers} ghost=${narrowGhost}`);
-
+if (failed) process.exitCode = 1;
 await browser.close();
-const failed = results.filter(r => !r.ok);
-console.log(`\n${results.length - failed.length}/${results.length} drag checks passed.`);
-if (failed.length) process.exitCode = 1;

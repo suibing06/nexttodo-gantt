@@ -1,20 +1,20 @@
 {
   "name": { "zh": "甘特图", "en": "Gantt Chart" },
   "description": {
-    "zh": "在文件夹里按时间摊开事项：拖动横条改期，连线改依赖，一张图看完整项目。",
-    "en": "See a folder on a timeline: drag bars to reschedule, draw links to set dependencies."
+    "zh": "顶部时间轴的甘特图：分组色带、状态色条，可按状态和重复事项筛选并拖动改期。",
+    "en": "A gantt with a top time ruler: folder bands, named status bars, per-status and repeating filters, drag to reschedule."
   },
   "author": { "name": "suibing06", "url": "https://github.com/suibing06" },
-  "version": "1.0.1",
+  "version": "2.0.0",
   "api": "1.0",
   "categories": ["view", "tool"],
   "icon": "icon.svg",
   "screenshots": [
-    "screenshots/01-week-zh-light.png",
-    "screenshots/09-root-all.png",
-    "screenshots/07-dragging.png",
-    "screenshots/08-linking.png",
-    "screenshots/05-narrow-zh.png"
+    "screenshots/01-overview-zh-light.png",
+    "screenshots/02-overview-en-dark.png",
+    "screenshots/03-options-zh.png",
+    "screenshots/04-dragging-zh.png",
+    "screenshots/06-narrow-zh.png"
   ],
   "screens": ["phone", "computer"],
   "permissions": ["read", "write"],

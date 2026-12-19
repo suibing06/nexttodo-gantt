@@ -30,6 +30,12 @@ export function todayNumber(): number {
   return dayOf(todayISO());
 }
 
+/** 1-based day of the year (Jan 1 is 1); Feb 1 is 32 in a common year. */
+export function dayOfYear(day: number): number {
+  const d = new Date(day * DAY);
+  return day - Date.UTC(d.getUTCFullYear(), 0, 1) / DAY + 1;
+}
+
 /** 0 = Sunday … 6 = Saturday. */
 export function weekdayOf(day: number): number {
   return new Date(day * DAY).getUTCDay();
@@ -50,6 +56,28 @@ export function monthStartOf(day: number): number {
 export function nextMonthStartOf(day: number): number {
   const d = new Date(day * DAY);
   return Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 1) / DAY;
+}
+
+/** The first day of the year containing `day`. */
+export function yearStartOf(day: number): number {
+  const d = new Date(day * DAY);
+  return Date.UTC(d.getUTCFullYear(), 0, 1) / DAY;
+}
+
+/** The first day of the year after the one containing `day`. */
+export function nextYearStartOf(day: number): number {
+  const d = new Date(day * DAY);
+  return Date.UTC(d.getUTCFullYear() + 1, 0, 1) / DAY;
+}
+
+/** ISO-8601 week number (1–53): the week with the year's first Thursday is week 1. */
+export function isoWeek(day: number): number {
+  const d = new Date(day * DAY);
+  const t = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate());
+  const sinceMonday = (d.getUTCDay() + 6) % 7;
+  const thursday = t + (3 - sinceMonday) * DAY;
+  const yearStart = Date.UTC(new Date(thursday).getUTCFullYear(), 0, 1);
+  return Math.floor((thursday - yearStart) / (7 * DAY)) + 1;
 }
 
 export function addDays(day: number, n: number): number {
