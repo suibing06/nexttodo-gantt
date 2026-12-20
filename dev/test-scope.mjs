@@ -57,8 +57,8 @@ const rectOf = (page, sel) =>
   check("all-folders page has 14 bars", (await page.locator(".bar").count()) === 14);
   check("both undated tasks listed", (await page.locator(".no-due nt-task").count()) === 2);
   check(
-    "all three folder tints alternate",
-    (await page.locator(".band-bg.even").count()) === 2 && (await page.locator(".band-bg.odd").count()) === 1,
+    "folder tints use neutral fallback, no blue/violet alternation",
+    (await page.locator(".band-bg").count()) === 3 && (await page.locator(".band-bg.even, .band-bg.odd").count()) === 0,
   );
   await page.close();
 }
@@ -115,15 +115,25 @@ const rectOf = (page, sel) =>
   await page.close();
 }
 
-// phone portrait: read-only, touch-scrollable, names inside bars, options as a bottom sheet on screen
+// phone portrait: today focus, touch-ready bars, names inside bars, options as a bottom sheet on screen
 {
   const page = await open("?root=1&narrow=1", { width: 390, height: 844 });
-  check("phone has no edge grips", (await page.locator(".edge").count()) === 0);
+  const edges = await page.evaluate(() => {
+    const list = [...document.querySelectorAll(".edge")];
+    return { count: list.length, pointer: list.length ? getComputedStyle(list[0]).pointerEvents : "" };
+  });
+  check("phone bars carry visual end grips that let touch pick the end", edges.count === 28 && edges.pointer === "none", JSON.stringify(edges));
   check("phone uses touch panning instead of a scrollbar", (await page.locator(".xbar").count()) === 0);
   check("phone has no vertical task column", (await page.locator(".axis-y").count()) === 0);
-  const touchAction = await page.evaluate(() => getComputedStyle(document.querySelector(".bar")).touchAction);
-  check("phone bars allow finger panning", touchAction !== "none" && touchAction.includes("pan"), touchAction);
-  check("phone hides the desktop hint", (await page.evaluate(() => getComputedStyle(document.querySelector(".hint")).display)) === "none");
+  const touchAction = await page.evaluate(() => ({
+    bar: getComputedStyle(document.querySelector(".bar")).touchAction,
+    chart: getComputedStyle(document.querySelector(".chart-scroll")).touchAction,
+  }));
+  check("phone now lets a finger drag bars while vertical swipes stay with the page", touchAction.bar === "pan-y" && touchAction.chart === "pan-y", JSON.stringify(touchAction));
+  check("phone hides the desktop hint and shows the touch hint", await page.evaluate(() =>
+    getComputedStyle(document.querySelector(".hint")).display === "none" &&
+    getComputedStyle(document.querySelector(".touch-hint")).display !== "none",
+  ));
   check("phone bars carry their names", (await page.locator(".bar-label").count()) === 14 && (await page.locator(".bar-label").first().textContent()) !== "");
   const ax = await page.evaluate(() => {
     const axis = document.querySelector(".axis-x").getBoundingClientRect();
@@ -139,28 +149,7 @@ const rectOf = (page, sel) =>
   });
   check("phone chart scrolls sideways", sc.sw > sc.cw + 40 && sc.after > 50, JSON.stringify(sc));
   await settle(page, 150);
-  // dragging a visible bar does nothing (read-only)
-  await page.evaluate(() => {
-    window.__applied = [];
-  });
-  const pt = await page.evaluate(() => {
-    for (const bar of document.querySelectorAll(".bar")) {
-      const r = bar.getBoundingClientRect();
-      const x = r.left + r.width / 2;
-      const y = r.top + r.height / 2;
-      if (x > 20 && x < innerWidth - 20 && y > 90 && y < innerHeight - 80) return { x, y };
-    }
-    return null;
-  });
-  if (pt) {
-    await page.mouse.move(pt.x, pt.y);
-    await page.mouse.down();
-    await page.mouse.move(pt.x + 50, pt.y, { steps: 4 });
-    await page.waitForTimeout(80);
-    await page.mouse.up();
-    await page.waitForTimeout(150);
-  }
-  check("phone drag writes nothing", ((await page.evaluate(() => window.__applied || [])).length) === 0, JSON.stringify(pt));
+  // Touch write/geometry tests live in dev/test-touch.mjs; here the sheet just needs opening.
 
   await page.locator(".params-btn").click();
   await settle(page);
@@ -193,7 +182,7 @@ const rectOf = (page, sel) =>
   await page.close();
 }
 
-// phone landscape: whole plan fits without scrolling, axis on top, sheet still fits
+// phone landscape: focus density keeps readable days and scrolls, axis on top, sheet still fits
 {
   const page = await open("?root=1&narrow=1", { width: 844, height: 390 });
   const fit = await page.evaluate(() => {
@@ -202,7 +191,7 @@ const rectOf = (page, sel) =>
     const plot = document.querySelector(".plot").getBoundingClientRect();
     return { sw: w.scrollWidth, cw: w.clientWidth, top: axis.bottom <= plot.top + 1, bars: document.querySelectorAll(".bar").length };
   });
-  check("landscape shows the whole chart with the axis on top", fit.top && fit.bars === 14 && fit.sw <= fit.cw + 1, JSON.stringify(fit));
+  check("landscape keeps the phone focus density and scrolls sideways", fit.top && fit.bars > 0 && fit.bars <= 14 && fit.sw > fit.cw + 40, JSON.stringify(fit));
   await page.locator(".params-btn").click();
   await settle(page);
   const sheet = await rectOf(page, ".params-pop");
@@ -233,7 +222,7 @@ const rectOf = (page, sel) =>
       axisTop: document.querySelector(".axis-x").getBoundingClientRect().bottom <= document.querySelector(".plot").getBoundingClientRect().top + 1,
     };
   });
-  check("rotating to landscape redraws and fits the plan", land.bars === 14 && land.fits && land.axisTop, JSON.stringify(land));
+  check("rotating to landscape redraws, keeps focus density and scrolls", land.bars > 0 && land.bars <= 14 && !land.fits && land.axisTop, JSON.stringify(land));
   await page.setViewportSize({ width: 390, height: 844 });
   await page.waitForTimeout(450);
   const port = await page.evaluate(() => {

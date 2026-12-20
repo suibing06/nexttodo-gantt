@@ -84,6 +84,23 @@ export function addDays(day: number, n: number): number {
   return day + n;
 }
 
+/** `HH:MM` → minutes since midnight; absent or malformed reads as the start of the day (0). */
+export function parseClock(time?: string): number {
+  if (!time) return 0;
+  const match = /^(\d{1,2}):(\d{2})$/.exec(time.trim());
+  if (!match) return 0;
+  const h = Number(match[1]);
+  const m = Number(match[2]);
+  if (h > 23 || m > 59) return 0;
+  return h * 60 + m;
+}
+
+/** Minutes since midnight (0–1439) → `HH:MM`, zero-padded. */
+export function clockOf(minutes: number): string {
+  const m = Math.min(1439, Math.max(0, Math.round(minutes)));
+  return `${pad(Math.floor(m / 60))}:${pad(m % 60)}`;
+}
+
 /** Inclusive day count from `from` to `to`. */
 export function spanDays(from: number, to: number): number {
   return to - from + 1;

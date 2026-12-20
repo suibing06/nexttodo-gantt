@@ -45,8 +45,8 @@ check(
   JSON.stringify(cardBox),
 );
 check(
-  "six tick chips + three row chips",
-  (await page.locator(".chips .chip[data-tick]").count()) === 6 && (await page.locator(".chips .chip[data-row]").count()) === 3,
+  "seven tick chips (auto, hourly, day, week, month, year, custom) + three row chips",
+  (await page.locator(".chips .chip[data-tick]").count()) === 7 && (await page.locator(".chips .chip[data-row]").count()) === 3,
 );
 const swBox = await page.evaluate(() => {
   const sw = document.querySelector(".params-pop .switch");

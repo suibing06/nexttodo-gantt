@@ -197,6 +197,13 @@
   white-space: nowrap;
 }
 
+.pop-note {
+  font-size: 10.5px;
+  line-height: 1.4;
+  color: var(--nt-text-variant);
+  opacity: 0.8;
+}
+
 .chips {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
@@ -454,6 +461,17 @@
   -webkit-overflow-scrolling: touch;
   overscroll-behavior-x: contain;
   scrollbar-width: none;
+  /* Vertical swipes stay with the page; horizontal pans and pinches are handled in gesture.ts. */
+  touch-action: pan-y;
+}
+
+/* While pinching, the preview is a transform: keep the scrollport still until the real repaint. */
+.chart-scroll.pinching {
+  overflow-x: hidden;
+}
+
+.chart-scroll.pinching .timeline {
+  will-change: transform;
 }
 
 .chart-scroll::-webkit-scrollbar {
@@ -596,14 +614,11 @@
   right: 0;
   z-index: 0;
   pointer-events: none;
+  background: color-mix(in srgb, var(--band-color, var(--nt-outline-variant)) 6%, var(--nt-group));
 }
 
-.band-bg.even {
-  background: color-mix(in srgb, var(--nt-chart-1) 6%, var(--nt-group));
-}
-
-.band-bg.odd {
-  background: color-mix(in srgb, var(--nt-chart-4) 5%, var(--nt-group));
+#app[data-scheme="dark"] .band-bg {
+  background: color-mix(in srgb, var(--band-color, var(--nt-outline-variant)) 11%, var(--nt-group));
 }
 
 /* Folder header inside the plot; the name sticks to the left edge while scrolling. */
@@ -632,6 +647,7 @@
 
 .band-title {
   font-weight: 600;
+  color: color-mix(in srgb, var(--band-color, var(--nt-text-variant)) 72%, var(--nt-text));
 }
 
 .band-count {
@@ -650,6 +666,31 @@
   background: color-mix(in srgb, var(--nt-outline) 17%, transparent);
 }
 
+/* Hourly scale: ticks are drawn in a rolling window layer; fine hour lines, stronger day boundaries. */
+.hour-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.grid-line.hour {
+  background: color-mix(in srgb, var(--nt-outline) 8%, transparent);
+}
+
+.grid-line.hour.midnight {
+  background: color-mix(in srgb, var(--nt-outline) 22%, transparent);
+}
+
+.ruler-tick.hour {
+  height: 5px;
+  opacity: 0.7;
+}
+
+.ruler-tick.hour.midnight {
+  height: 8px;
+  opacity: 1;
+}
+
 .today-line {
   position: absolute;
   top: 0;
@@ -661,97 +702,216 @@
   opacity: 0.8;
 }
 
-/* ---------- tones: pastel bars ---------- */
-.bar.tone-done {
-  background: color-mix(in srgb, var(--nt-chart-3) 30%, var(--nt-group));
+/* ---------- dependency chains: orthogonal SVG wires under the bars ---------- */
+.dep-layer {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 1;
+  pointer-events: none;
+  overflow: visible;
 }
 
-.bar.tone-doing {
-  background: color-mix(in srgb, var(--nt-chart-2) 38%, var(--nt-group));
+.dep-line {
+  fill: none;
+  stroke: color-mix(in srgb, var(--nt-outline) 55%, transparent);
+  stroke-width: 1.2;
+  vector-effect: non-scaling-stroke;
 }
 
-.bar.tone-todo {
-  background: color-mix(in srgb, var(--nt-chart-1) 26%, var(--nt-group));
+.dep-line.faint {
+  opacity: 0.5;
 }
 
-.bar.tone-overdue {
-  background: color-mix(in srgb, var(--nt-chart-5) 32%, var(--nt-group));
+.dep-line.lit {
+  stroke: var(--nt-primary);
+  stroke-width: 2;
+  opacity: 1;
+}
+
+.bar.selected .bar-shape {
+  stroke: var(--nt-primary);
+  stroke-width: 1.5;
+}
+
+.bar.dep-chain:not(.selected) .bar-shape {
+  stroke: color-mix(in srgb, var(--nt-primary) 45%, transparent);
+  stroke-width: 1;
+}
+
+.dep-hint {
+  color: var(--nt-text-variant);
+  font-size: 11px;
+}
+
+#app[data-layout="narrow"] .dep-hint {
+  flex-basis: 100%;
+  order: 11;
+}
+
+/* ---------- calendar day tints: weekend / holiday / make-up work ---------- */
+.day-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.plot > .day-layer {
+  z-index: 0;
+}
+
+.day-shade {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  z-index: 0;
+  pointer-events: none;
+}
+
+.day-shade.kind-weekend {
+  background: color-mix(in srgb, var(--nt-outline-variant) 30%, transparent);
+}
+
+.day-shade.kind-holiday {
+  background: color-mix(in srgb, var(--nt-error) 9%, transparent);
+}
+
+.day-shade.kind-work {
+  background:
+    repeating-linear-gradient(
+      45deg,
+      color-mix(in srgb, var(--nt-outline) 18%, transparent) 0 2px,
+      transparent 2px 6px
+    ),
+    color-mix(in srgb, var(--nt-outline-variant) 14%, transparent);
+}
+
+.day-mark {
+  position: absolute;
+  top: 4px;
+  z-index: 2;
+  max-width: 88px;
+  padding: 1px 5px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 1.2;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  pointer-events: auto;
+}
+
+.day-mark.kind-holiday {
+  background: color-mix(in srgb, var(--nt-error) 18%, var(--nt-group));
+  color: var(--nt-error);
+}
+
+.day-mark.kind-work {
+  background: color-mix(in srgb, var(--nt-outline-variant) 45%, var(--nt-group));
+  color: var(--nt-text-variant);
+}
+
+/* ---------- tones: classic chart colours, or semantic theme colours ---------- */
+#app {
+  --tone-done: var(--nt-chart-3);
+  --tone-doing: var(--nt-chart-2);
+  --tone-todo: var(--nt-chart-1);
+  --tone-overdue: var(--nt-chart-5);
+}
+
+#app[data-tone-mode="follow"] {
+  --tone-done: var(--nt-success);
+  --tone-doing: var(--nt-warn);
+  --tone-todo: var(--nt-primary);
+  --tone-overdue: var(--nt-error);
+}
+
+.bar.tone-done .bar-shape {
+  fill: color-mix(in srgb, var(--tone-done) 30%, var(--nt-group));
+}
+
+.bar.tone-doing .bar-shape {
+  fill: color-mix(in srgb, var(--tone-doing) 38%, var(--nt-group));
+}
+
+.bar.tone-todo .bar-shape {
+  fill: color-mix(in srgb, var(--tone-todo) 26%, var(--nt-group));
+}
+
+.bar.tone-overdue .bar-shape {
+  fill: color-mix(in srgb, var(--tone-overdue) 32%, var(--nt-group));
 }
 
 .legend-dot.tone-done {
-  background: color-mix(in srgb, var(--nt-chart-3) 64%, var(--nt-group));
+  background: color-mix(in srgb, var(--tone-done) 64%, var(--nt-group));
 }
 
 .legend-dot.tone-doing {
-  background: color-mix(in srgb, var(--nt-chart-2) 68%, var(--nt-group));
+  background: color-mix(in srgb, var(--tone-doing) 68%, var(--nt-group));
 }
 
 .legend-dot.tone-todo {
-  background: color-mix(in srgb, var(--nt-chart-1) 62%, var(--nt-group));
+  background: color-mix(in srgb, var(--tone-todo) 62%, var(--nt-group));
 }
 
 .legend-dot.tone-overdue {
-  background: color-mix(in srgb, var(--nt-chart-5) 64%, var(--nt-group));
+  background: color-mix(in srgb, var(--tone-overdue) 64%, var(--nt-group));
 }
 
-#app[data-scheme="dark"] .band-bg.even {
-  background: color-mix(in srgb, var(--nt-chart-1) 11%, var(--nt-group));
+#app[data-scheme="dark"] .bar.tone-done .bar-shape {
+  fill: color-mix(in srgb, var(--tone-done) 44%, var(--nt-group));
 }
 
-#app[data-scheme="dark"] .band-bg.odd {
-  background: color-mix(in srgb, var(--nt-chart-4) 10%, var(--nt-group));
+#app[data-scheme="dark"] .bar.tone-doing .bar-shape {
+  fill: color-mix(in srgb, var(--tone-doing) 44%, var(--nt-group));
 }
 
-#app[data-scheme="dark"] .bar.tone-done {
-  background: color-mix(in srgb, var(--nt-chart-3) 44%, var(--nt-group));
+#app[data-scheme="dark"] .bar.tone-todo .bar-shape {
+  fill: color-mix(in srgb, var(--tone-todo) 44%, var(--nt-group));
 }
 
-#app[data-scheme="dark"] .bar.tone-doing {
-  background: color-mix(in srgb, var(--nt-chart-2) 44%, var(--nt-group));
-}
-
-#app[data-scheme="dark"] .bar.tone-todo {
-  background: color-mix(in srgb, var(--nt-chart-1) 44%, var(--nt-group));
-}
-
-#app[data-scheme="dark"] .bar.tone-overdue {
-  background: color-mix(in srgb, var(--nt-chart-5) 44%, var(--nt-group));
+#app[data-scheme="dark"] .bar.tone-overdue .bar-shape {
+  fill: color-mix(in srgb, var(--tone-overdue) 44%, var(--nt-group));
 }
 
 #app[data-scheme="dark"] .legend-dot.tone-done {
-  background: color-mix(in srgb, var(--nt-chart-3) 74%, var(--nt-group));
+  background: color-mix(in srgb, var(--tone-done) 74%, var(--nt-group));
 }
 
 #app[data-scheme="dark"] .legend-dot.tone-doing {
-  background: color-mix(in srgb, var(--nt-chart-2) 76%, var(--nt-group));
+  background: color-mix(in srgb, var(--tone-doing) 76%, var(--nt-group));
 }
 
 #app[data-scheme="dark"] .legend-dot.tone-todo {
-  background: color-mix(in srgb, var(--nt-chart-1) 74%, var(--nt-group));
+  background: color-mix(in srgb, var(--tone-todo) 74%, var(--nt-group));
 }
 
 #app[data-scheme="dark"] .legend-dot.tone-overdue {
-  background: color-mix(in srgb, var(--nt-chart-5) 74%, var(--nt-group));
+  background: color-mix(in srgb, var(--tone-overdue) 74%, var(--nt-group));
+}
+
+.plot-svg {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  overflow: visible;
+  pointer-events: none;
 }
 
 .bar {
-  position: absolute;
-  z-index: 2;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 0 8px;
-  border-radius: 7px;
   cursor: grab;
   user-select: none;
-  touch-action: pan-x pan-y;
-  box-shadow:
-    inset 0 0 0 0.5px color-mix(in srgb, var(--nt-text) 6%, transparent),
-    0 1px 2px color-mix(in srgb, var(--nt-text) 9%, transparent);
-  transition: filter 0.12s ease, box-shadow 0.12s ease;
+  touch-action: none;
+  pointer-events: auto;
 }
 
-.bar:hover {
+.bar-shape {
+  stroke: color-mix(in srgb, var(--nt-text) 8%, transparent);
+  stroke-width: 0.5;
+}
+
+.bar:hover .bar-shape {
   filter: brightness(0.955);
 }
 
@@ -760,60 +920,35 @@
   cursor: grabbing;
 }
 
-.bar.pulse {
-  animation: bar-pulse 0.8s ease-out;
+.bar.invalid .bar-shape {
+  stroke: var(--nt-error);
+  stroke-width: 1.5;
 }
 
-@keyframes bar-pulse {
-  0% {
-    box-shadow: 0 0 0 0 color-mix(in srgb, var(--nt-primary) 55%, transparent);
-  }
-  100% {
-    box-shadow: 0 0 0 8px transparent;
-  }
+.bar-hit {
+  fill: transparent;
+  pointer-events: auto;
 }
 
 .bar-label {
+  fill: var(--nt-text);
   pointer-events: none;
-  white-space: nowrap;
   font-size: 12px;
   font-weight: 500;
   line-height: 1;
-  color: var(--nt-text);
 }
 
 .edge {
-  position: absolute;
-  top: -3px;
-  bottom: -3px;
-  width: 10px;
-  cursor: ew-resize;
-  z-index: 1;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.edge-l {
-  left: -4px;
-}
-
-.edge-r {
-  right: -4px;
-}
-
-.edge::after {
-  content: "";
-  width: 3px;
-  height: 10px;
-  border-radius: 2px;
-  background: color-mix(in srgb, var(--nt-text) 36%, transparent);
+  fill: transparent;
+  stroke: color-mix(in srgb, var(--nt-text) 36%, transparent);
+  stroke-width: 2;
   opacity: 0;
-  transition: opacity 0.12s ease;
+  cursor: ew-resize;
+  pointer-events: auto;
 }
 
-.bar:hover .edge::after,
-.edge:hover::after {
+.bar:hover .edge,
+.edge:hover {
   opacity: 0.6;
 }
 
@@ -889,9 +1024,35 @@
   flex-direction: column;
 }
 
-/* ---------- phone (narrow): bottom sheet options, touch scrolling, roomier targets ---------- */
+/* ---------- phone (narrow): bottom sheet options, touch gestures, roomier targets ---------- */
 #app[data-layout="narrow"] .hint {
   display: none;
+}
+
+#app[data-layout="narrow"] .hint.touch-hint {
+  display: block;
+  flex-basis: 100%;
+  order: 10;
+  font-size: 11px;
+}
+
+.touch-hint {
+  display: none;
+}
+
+#app[data-layout="narrow"] .bar {
+  /* Vertical swipes starting on a bar scroll the page; horizontal ones reschedule. */
+  touch-action: pan-y;
+}
+
+#app[data-layout="narrow"] .bar-label {
+  font-size: 12.5px;
+}
+
+/* Touch picks an end by where the finger lands; the SVG grips stay visual only. */
+#app[data-layout="narrow"] .edge {
+  opacity: 0.55;
+  pointer-events: none;
 }
 
 #app[data-layout="narrow"] .toolbar {
@@ -1027,9 +1188,8 @@
   .chip,
   .tb-btn,
   .switch-track,
-  .switch-knob,
-  .params-btn::after,
-  .edge::after {
+    .switch-knob,
+    .params-btn::after {
     transition: none;
   }
   #app[data-layout="narrow"] .params-pop {

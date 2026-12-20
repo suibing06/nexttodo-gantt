@@ -32,8 +32,9 @@ async function dragBar(id, deltaDays, edge = "body") {
   await page.mouse.down();
   await page.mouse.move(x + deltaDays * px, y, { steps: 8 });
   const seen = await page.evaluate(() => ({
-    ghost: document.querySelectorAll(".drag-ghost").length,
-    ghostInvalid: document.querySelectorAll(".drag-ghost.invalid").length,
+    dragging: document.querySelectorAll(".bar.dragging").length,
+    invalid: document.querySelectorAll(".bar.dragging.invalid").length,
+    transform: document.querySelector(".bar.dragging")?.getAttribute("transform") ?? "",
     tip: document.querySelector(".drag-tip")?.textContent ?? "",
   }));
   await page.mouse.up();
@@ -65,7 +66,7 @@ check(
   `${before3.start}/${before3.due} → ${after3.start}/${after3.due}`,
 );
 check("one task.update op committed", after3.ops.length === 1 && after3.ops[0].op === "task.update", JSON.stringify(after3.ops));
-check("ghost and tip visible while dragging", seen3.ghost === 1 && seen3.tip.length > 0, seen3.tip);
+check("the bar itself previews with a transform while dragging", seen3.dragging === 1 && /translate\(/.test(seen3.transform) && seen3.tip.length > 0, `${seen3.transform} ${seen3.tip}`);
 check("toast after drop", (await page.locator("#toast").count()) === 1 && ((await page.locator("#toast").textContent()) || "").includes("可撤销"));
 
 // 2. Drag right edge += 2 days: only due changes
@@ -85,7 +86,7 @@ await page.evaluate(() => {
 const before6 = await task("t6");
 const seen6 = await dragBar("t6", 5, "start");
 const after6 = await task("t6");
-check("invalid drag shows invalid ghost", seen6.ghostInvalid === 1 && /不能晚于截止|after due/.test(seen6.tip), seen6.tip);
+check("invalid drag marks the dragged bar and writes nothing", seen6.invalid === 1 && /不能晚于截止|after due/.test(seen6.tip), seen6.tip);
 check("invalid drag writes nothing", after6.ops.length === 0 && after6.start === before6.start && after6.due === before6.due);
 check("invalid drag explains via toast", ((await page.locator("#toast").textContent()) || "").includes("开始不能晚于截止"));
 

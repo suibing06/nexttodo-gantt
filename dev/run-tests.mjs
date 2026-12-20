@@ -9,7 +9,7 @@ await wait(700);
 
 const scripts = shoot
   ? ["dev/shoot.mjs"]
-  : ["dev/verify-geometry.mjs", "dev/test-drag.mjs", "dev/test-params.mjs", "dev/test-scope.mjs"];
+  : ["dev/verify-geometry.mjs", "dev/test-drag.mjs", "dev/test-params.mjs", "dev/test-hours.mjs", "dev/test-calendar.mjs", "dev/test-deps.mjs", "dev/test-colors.mjs", "dev/test-virtual.mjs", "dev/test-scope.mjs", "dev/test-touch.mjs"];
 let failed = false;
 try {
   execFileSync("node", ["dev/make-test.mjs"], { stdio: "inherit" });

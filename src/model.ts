@@ -1,10 +1,11 @@
-import type { Data, FolderId, Status, Task } from "@nexttodo/plugin";
+import type { Data, FolderColor, FolderId, Status, Task } from "@nexttodo/plugin";
 import {
   dayOf,
   mondayOf,
   monthStartOf,
   nextMonthStartOf,
   nextYearStartOf,
+  parseClock,
   todayNumber,
   yearStartOf,
 } from "./date.js";
@@ -13,7 +14,7 @@ import {
 export type Tone = "done" | "doing" | "todo" | "overdue";
 
 /** How often the top ruler gets a tick. */
-export type TickStep = "day" | "week" | "month" | "year" | "custom";
+export type TickStep = "hour" | "day" | "week" | "month" | "year" | "custom";
 export type TickChoice = "auto" | TickStep;
 
 /** Which bars the chart draws: one switch per tone, plus repeating tasks as a whole. */
@@ -33,15 +34,35 @@ export interface Row {
   start: number;
   /** Inclusive day number of the right edge (due). */
   end: number;
+  /** Exact left edge: minutes since 1970-01-01 00:00 (task.start + start_time, or the due day's 00:00 without a start). */
+  startMin: number;
+  /** Exact right edge, exclusive: due day + due.time, or the end of the due day when it has no time. */
+  endMin: number;
   tone: Tone;
   /** Whether the task repeats (its bar is the current occurrence). */
   repeats: boolean;
+}
+
+/** The calendar day and clock time a bar's right edge (exclusive minutes) means for a due with/without a time. */
+export interface DueAnchor {
+  day: number;
+  /** Minutes since midnight, or null when the due covers the whole day. */
+  minute: number | null;
+}
+
+/** Whole-day dues end at the next midnight (exclusive), which belongs to the previous day; timed dues keep their clock. */
+export function dueAnchor(endMin: number, hadTime: boolean): DueAnchor {
+  if (!hadTime && endMin % 1440 === 0) return { day: endMin / 1440 - 1, minute: null };
+  const day = Math.floor(endMin / 1440);
+  return { day, minute: endMin - day * 1440 };
 }
 
 /** A band groups the tasks of one folder (or the folder-less ones); each task is one row. */
 export interface Band {
   key: string;
   name: string;
+  /** The folder's own colour (preset name or custom hex), or null for ungrouped / uncoloured folders. */
+  color: FolderColor | null;
   rows: Row[];
 }
 
@@ -83,7 +104,7 @@ export function toneOf(task: Task & { status: Status }, today: number): Tone {
 }
 
 /** Which ruler step "auto" picks for a span: fine ticks for short plans, coarse for long ones. */
-export function autoStep(span: number): TickStep {
+export function autoStep(span: number): Exclude<TickStep, "hour"> {
   if (span <= 14) return "day";
   if (span <= 70) return "week";
   if (span <= 400) return "month";
@@ -136,7 +157,13 @@ function folderOrder(folders: Data["folders"]): Map<FolderId, number> {
 
 /** Rows read like a cascading plan: earliest start first, then shorter, then by title. */
 function compareRows(a: Row, b: Row): number {
-  return a.start - b.start || a.end - b.end || a.task.title.localeCompare(b.task.title);
+  return (
+    a.start - b.start ||
+    a.end - b.end ||
+    a.startMin - b.startMin ||
+    a.endMin - b.endMin ||
+    a.task.title.localeCompare(b.task.title)
+  );
 }
 
 /** Build everything the view needs from one `nt.data()` snapshot. */
@@ -145,6 +172,7 @@ export function buildModel(data: Data, folder: FolderId | undefined, opts: Build
   const scope = folder ? subtree(data.folders, folder) : null;
   const order = folderOrder(data.folders);
   const names = new Map<FolderId, string>(data.folders.map((f) => [f.id, f.name]));
+  const colors = new Map<FolderId, FolderColor | null>(data.folders.map((f) => [f.id, f.color ?? null]));
 
   const groups = new Map<string, Row[]>();
   const undated: (Task & { status: Status })[] = [];
@@ -170,8 +198,15 @@ export function buildModel(data: Data, folder: FolderId | undefined, opts: Build
     }
     const end = dayOf(task.due.date);
     const start = task.start ? Math.min(dayOf(task.start), end) : end;
+    // Times on the task make the bar exact: start_time (or 00:00) to due.time (or the end of the due day).
+    const dueMinute = task.due.time ? parseClock(task.due.time) : null;
+    const endMin = dueMinute === null ? (end + 1) * 1440 : end * 1440 + dueMinute;
+    const rawStartMin = task.start
+      ? dayOf(task.start) * 1440 + (task.start_time ? parseClock(task.start_time) : 0)
+      : end * 1440;
+    const startMin = Math.min(rawStartMin, endMin);
     const key = task.folder_id ?? NONE;
-    const row: Row = { task, start, end, tone, repeats };
+    const row: Row = { task, start, end, startMin, endMin, tone, repeats };
     const list = groups.get(key);
     if (list) list.push(row);
     else groups.set(key, [row]);
@@ -183,6 +218,7 @@ export function buildModel(data: Data, folder: FolderId | undefined, opts: Build
     .map(([key, rows]) => ({
       key,
       name: key === NONE ? opts.ungrouped : names.get(key) ?? opts.ungrouped,
+      color: key === NONE ? null : colors.get(key as FolderId) ?? null,
       rows: rows.sort(compareRows),
     }))
     .sort((a, b) => rank(a.key) - rank(b.key));
@@ -201,7 +237,11 @@ export function buildModel(data: Data, folder: FolderId | undefined, opts: Build
   const every = step === "custom" ? clampEvery(opts.custom) : 1;
   let from: number;
   let to: number;
-  if (step === "day" || step === "week") {
+  if (step === "hour") {
+    // Hourly view only needs a day of breathing room either side; weeks of padding would make the canvas huge.
+    from = min - 1;
+    to = max + 1;
+  } else if (step === "day" || step === "week") {
     from = mondayOf(min - 2);
     to = mondayOf(max + 3) + 6;
   } else if (step === "month") {
@@ -218,27 +258,31 @@ export function buildModel(data: Data, folder: FolderId | undefined, opts: Build
   return { bands, rows, undated, from, to, today, step, every, hidden };
 }
 
-/** Ruler tick days: every day, every Monday, each 1st of month, each Jan 1, or every N days. */
-export function tickDays(model: Model): number[] {
+/** Ruler tick days for a day-and-coarser range and scale: every day, every Monday, each 1st of month, each Jan 1, or every N days. */
+export function tickDaysIn(step: Exclude<TickStep, "hour">, from: number, to: number, every: number): number[] {
   const days: number[] = [];
-  if (model.step === "day") {
-    for (let d = model.from; d <= model.to; d++) days.push(d);
-  } else if (model.step === "week") {
-    const firstMonday = mondayOf(model.from);
-    const first = firstMonday < model.from ? firstMonday + 7 : firstMonday;
-    for (let d = first; d <= model.to; d += 7) days.push(d);
-  } else if (model.step === "month") {
-    let d = monthStartOf(model.from);
-    if (d < model.from) d = nextMonthStartOf(model.from);
-    for (; d <= model.to; d = nextMonthStartOf(d)) days.push(d);
-  } else if (model.step === "year") {
-    let d = yearStartOf(model.from);
-    if (d < model.from) d = nextYearStartOf(model.from);
-    for (; d <= model.to; d = nextYearStartOf(d)) days.push(d);
+  if (step === "day") {
+    for (let d = from; d <= to; d++) days.push(d);
+  } else if (step === "week") {
+    const firstMonday = mondayOf(from);
+    const first = firstMonday < from ? firstMonday + 7 : firstMonday;
+    for (let d = first; d <= to; d += 7) days.push(d);
+  } else if (step === "month") {
+    let d = monthStartOf(from);
+    if (d < from) d = nextMonthStartOf(from);
+    for (; d <= to; d = nextMonthStartOf(d)) days.push(d);
+  } else if (step === "year") {
+    let d = yearStartOf(from);
+    if (d < from) d = nextYearStartOf(from);
+    for (; d <= to; d = nextYearStartOf(d)) days.push(d);
   } else {
-    const n = model.every;
-    let d = Math.ceil(model.from / n) * n;
-    for (; d <= model.to; d += n) days.push(d);
+    let d = Math.ceil(from / every) * every;
+    for (; d <= to; d += every) days.push(d);
   }
   return days;
+}
+
+/** Ruler tick days of the model's own scale (the hourly scale has its own slot ticks, not day ticks). */
+export function tickDays(model: Model): number[] {
+  return model.step === "hour" ? [] : tickDaysIn(model.step, model.from, model.to, model.every);
 }

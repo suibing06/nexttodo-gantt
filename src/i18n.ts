@@ -16,9 +16,18 @@ export function text(lang: "zh" | "en") {
     legendOverdue: zh ? "已逾期" : "Overdue",
     legendRepeat: zh ? "重复事项" : "Repeating",
     today: zh ? "今天" : "Today",
+    workdayMark: zh ? "班" : "Work",
+    depDenseHint: zh ? "依赖线过多，点选任务查看" : "Too many links — tap a task",
+    depTruncatedHint: zh ? "依赖链过长，仅显示前 60 条" : "Long chain — showing first 60 links",
+    calendarUnsupported: zh
+      ? "当前客户端不支持日历节假日接口，仅显示周末底纹"
+      : "This client lacks the calendar holiday API; showing weekends only",
     hint: zh
       ? "拖横条改期 · 拖两端改起止 · 拖空白平移"
       : "Drag a bar to reschedule · drag ends to resize · drag empty space to pan",
+    hintTouch: zh
+      ? "拖横条改期 · 拖两端改起止 · 双指缩放"
+      : "Drag a bar to reschedule · drag ends to resize · pinch to zoom",
     params: zh ? "参数" : "Options",
     paramsTitle: zh ? "图表参数" : "Chart options",
     close: zh ? "关闭" : "Close",
@@ -26,6 +35,7 @@ export function text(lang: "zh" | "en") {
     more: zh ? "增加" : "Increase",
     tickLabel: zh ? "时间刻度" : "Time scale",
     tickAuto: zh ? "自动" : "Auto",
+    tickHour: zh ? "按时段" : "Hourly",
     tickDay: zh ? "按天" : "Daily",
     tickWeek: zh ? "按周" : "Weekly",
     tickMonth: zh ? "按月" : "Monthly",
@@ -35,6 +45,11 @@ export function text(lang: "zh" | "en") {
     customSuffix: zh ? "天" : "days",
     customAria: zh ? "每隔多少天一个刻度" : "Days between ticks",
     rowLabel: zh ? "行高" : "Row height",
+    toneLabel: zh ? "四态配色" : "Status colours",
+    toneAuto: zh ? "自动" : "Auto",
+    toneFollow: zh ? "跟随主题" : "Follow theme",
+    toneClassic: zh ? "保持默认" : "Classic",
+    toneAutoHint: zh ? "自动：未设主题时保持现在的配色" : "Auto: keep classic colours until a theme is set",
     rowCompact: zh ? "紧凑" : "Compact",
     rowNormal: zh ? "标准" : "Normal",
     rowRoomy: zh ? "宽松" : "Roomy",
@@ -50,7 +65,7 @@ export function text(lang: "zh" | "en") {
     ungrouped: zh ? "未归类" : "Ungrouped",
     count: (n: number) => (zh ? `${n} 项` : `${n} items`),
     /** Two-line ruler label for one tick: the date, plus weekday / week / year as context. */
-    tick: (step: TickStep, day: number): { main: string; sub: string } => {
+    tick: (step: Exclude<TickStep, "hour">, day: number): { main: string; sub: string } => {
       const d = new Date(day * 86_400_000);
       const y = d.getUTCFullYear();
       const m = d.getUTCMonth() + 1;
@@ -61,6 +76,14 @@ export function text(lang: "zh" | "en") {
       if (step === "year") return { main: zh ? `${y}年` : String(y), sub: "" };
       return { main: mmdd, sub: zh ? WEEKDAYS_ZH[weekdayOf(day)] : WEEKDAYS_EN[weekdayOf(day)] };
     },
+    /** Hourly slot label: `09:00-10:00`, `10:00-11:00`, …, `23:00-24:00`. */
+    hourSlot: (hour: number): string => `${pad2(hour)}:00-${pad2(hour + 1)}:00`,
+    /** Date + weekday shown under the first hourly slot of each day (e.g. `12-20 周日`). */
+    daySub: (day: number): string => {
+      const d = new Date(day * 86_400_000);
+      const mmdd = `${pad2(d.getUTCMonth() + 1)}-${pad2(d.getUTCDate())}`;
+      return `${mmdd} ${zh ? WEEKDAYS_ZH[weekdayOf(day)] : WEEKDAYS_EN[weekdayOf(day)]}`;
+    },
     emptyTitle: zh ? "这里还没有排上日期的事项" : "Nothing scheduled here yet",
     emptySub: zh
       ? "给事项设一个开始或截止时间，就会出现在时间轴上"
@@ -69,8 +92,8 @@ export function text(lang: "zh" | "en") {
     filteredSub: zh ? "在「参数」里打开要显示的内容" : "Turn something back on in Options",
     repeatsHint: zh ? "重复事项（显示当前这一次）" : "Repeating task (this occurrence)",
     noDue: zh ? "未设日期" : "No date",
-    rescheduled: (from: string, to: string) =>
-      zh ? `已改到 ${from}–${to}，可撤销` : `Moved to ${from}–${to}; undo available`,
+    rescheduled: (range: string) =>
+      zh ? `已改到 ${range}，可撤销` : `Moved to ${range}; undo available`,
     errStartAfterDue: zh ? "开始不能晚于截止，已弹回" : "Start cannot be after due; reverted",
     errWrite: (reason: string) => (zh ? `保存失败：${reason}，已弹回` : `Could not save: ${reason}; reverted`),
   };

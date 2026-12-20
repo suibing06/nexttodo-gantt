@@ -20,6 +20,8 @@
         --nt-primary: #0b57d0;
         --nt-on-primary: #ffffff;
         --nt-error: #c5221f;
+        --nt-success: #188038;
+        --nt-warn: #f9ab00;
         --nt-inverse-surface: #303036;
         --nt-on-inverse-surface: #f2f2f5;
         --nt-chart-1: #1a73e8;
@@ -27,6 +29,11 @@
         --nt-chart-3: #188038;
         --nt-chart-4: #9334e6;
         --nt-chart-5: #d93025;
+        --nt-color-red: #d93025;
+        --nt-color-blue: #1a73e8;
+        --nt-color-purple: #9334e6;
+        --nt-color-green: #188038;
+        --nt-color-amber: #f9ab00;
       }
       html[data-scheme="dark"] {
         --nt-surface: #131316;
@@ -38,6 +45,8 @@
         --nt-primary: #8ab4f8;
         --nt-on-primary: #10233f;
         --nt-error: #f28b82;
+        --nt-success: #81c995;
+        --nt-warn: #fdd663;
         --nt-inverse-surface: #e3e3e6;
         --nt-on-inverse-surface: #1b1b1f;
         --nt-chart-1: #8ab4f8;
@@ -45,6 +54,11 @@
         --nt-chart-3: #81c995;
         --nt-chart-4: #c58af9;
         --nt-chart-5: #f28b82;
+        --nt-color-red: #f28b82;
+        --nt-color-blue: #8ab4f8;
+        --nt-color-purple: #c58af9;
+        --nt-color-green: #81c995;
+        --nt-color-amber: #fdd663;
       }
       body { margin: 0; background: var(--nt-surface); }
       nt-empty { display: block; text-align: center; padding: 32px; color: var(--nt-text-variant); }
@@ -60,6 +74,14 @@
       document.body.dataset.lang = params.get("lang") || "zh";
       document.body.dataset.layout = params.has("narrow") ? "narrow" : "wide";
       document.documentElement.dataset.scheme = document.body.dataset.scheme;
+      // ?accent=1 simulates a user-set theme: semantic vars change and prefs.accent is present.
+      if (params.has("accent")) {
+        document.body.style.setProperty("--nt-primary", "#8e24aa");
+        document.body.style.setProperty("--nt-success", "#00897b");
+        document.body.style.setProperty("--nt-warn", "#ef6c00");
+        document.body.style.setProperty("--nt-error", "#c62828");
+        document.body.style.setProperty("--nt-chart-1", "#8e24aa");
+      }
 
       const F = (id, name, parent_id = null) => ({ id, name, parent_id, sort_key: 0, color: null, icon: null, description: "", created_at: 0, updated_at: 0 });
       const T = (id, title, folder_id, start, due, status, extra = {}) => ({
@@ -72,6 +94,15 @@
       const today = new Date();
       const y = today.getFullYear(), m = String(today.getMonth() + 1).padStart(2, "0"), d = String(today.getDate()).padStart(2, "0");
       const iso = (off) => { const x = new Date(y, today.getMonth(), today.getDate() + off); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, "0")}-${String(x.getDate()).padStart(2, "0")}`; };
+      // Deterministic calendar marks for ?calendar=1: a named holiday, a make-up workday and a
+      // Saturday that is also a make-up workday (work must win over the weekend).
+      const weekdayAfter = (w) => {
+        const x = new Date(y, today.getMonth(), today.getDate() + 1);
+        x.setDate(x.getDate() + ((w - x.getDay() + 7) % 7));
+        return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, "0")}-${String(x.getDate()).padStart(2, "0")}`;
+      };
+      const saturdayWork = weekdayAfter(6);
+      const sundayPlain = weekdayAfter(0);
 
       const tasks = [
         T("t1", "选题盘点", "folder-a", iso(-20), iso(-14), "done"),
@@ -118,14 +149,54 @@
           tasks.push(T(`bulk-${i}`, `批量事项 ${i}`, "folder-a", iso(i % 10 - 5), iso(i % 20 + 2), "ready"));
         }
       }
+      if (params.has("timed")) {
+        tasks.push(
+          T("h1", "早间会议", "folder-a", iso(0), iso(0), "ready", {
+            start_time: "09:00",
+            due: { date: iso(0), time: "10:00" },
+          }),
+          T("h2", "午间自习", "folder-a", iso(0), iso(0), "waiting", {
+            start_time: "10:00",
+            due: { date: iso(0), time: "11:00" },
+          }),
+          T("h3", "下午提交", "folder-b", null, iso(0), "ready", {
+            due: { date: iso(0), time: "14:00" },
+          }),
+          T("h4", "全天整理", "folder-a", iso(0), iso(0), "waiting"),
+        );
+      }
 
+      const folders = [F("folder-a", "内容计划"), F("folder-b", "发布执行", "folder-a"), F("folder-c", "运营活动")];
+      if (params.has("colors")) {
+        folders[0].color = "blue";
+        folders[1].color = "#ff6b6b";
+        folders[2].color = "not-a-color"; // invalid values must fall back to neutral, never be injected
+      }
       const data = {
         user: "tester",
-        folders: [F("folder-a", "内容计划"), F("folder-b", "发布执行", "folder-a"), F("folder-c", "运营活动")],
+        folders,
         tasks,
         dependencies: [],
         completions: [], shares: [], people: [], attachments: [],
+        prefs: params.has("accent") ? { accent: "#8e24aa" } : {},
       };
+      if (params.has("deps")) {
+        data.dependencies.push(
+          { before: "t1", after: "t2", created_at: 0 },
+          { before: "t2", after: "t3", created_at: 0 },
+          { before: "t13", after: "t3", created_at: 0 },
+        );
+      }
+      if (params.has("depsdense")) {
+        const ids = ["t1", "t2", "t3", "t4", "t5", "t6", "t13", "t15", "t8", "t9", "t10", "t11", "t12"];
+        let n = 0;
+        for (let i = 0; i < ids.length && n < 36; i++) {
+          for (let j = i + 1; j < ids.length && n < 36; j++) {
+            data.dependencies.push({ before: ids[i], after: ids[j], created_at: 0 });
+            n++;
+          }
+        }
+      }
 
       window.__data = data;
       window.__today = `${y}-${m}-${d}`;
@@ -156,6 +227,10 @@
               const task = data.tasks.find((t) => t.id === op.id);
               if (!task) continue;
               if (op.start !== undefined) task.start = op.start;
+              if (op.start_time !== undefined) {
+                if (op.start_time === null) delete task.start_time;
+                else task.start_time = op.start_time;
+              }
               if (op.due !== undefined) task.due = op.due;
             }
           }
@@ -165,7 +240,22 @@
           confirm: async () => true,
         },
         format: { date: (s) => s, due: () => "", markdown: (s) => s },
-        dates: { next: async () => null, times: async () => [], day: async () => ({}) },
+        dates: params.has("nodates")
+          ? undefined
+          : {
+              next: async () => null,
+              times: async () => [],
+              day: async (date) => {
+                window.__dayCalls = (window.__dayCalls || []).concat(date);
+                if (!params.has("calendar")) return {};
+                if (date === iso(-2)) return { holiday: "off", festival: "测试假期" };
+                if (date === iso(-1)) return { holiday: "work" };
+                if (date === iso(0)) return { holiday: "off", holidayName: "示例假日" };
+                if (date === saturdayWork) return { holiday: "work" };
+                if (date === sundayPlain) return {};
+                return {};
+              },
+            },
         id: () => "new-id",
         storage: {
           _v: {},

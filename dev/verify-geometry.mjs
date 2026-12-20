@@ -42,7 +42,7 @@ const res = await page.evaluate(() => {
       id: t.id,
       title: t.title,
       label: label?.textContent ?? "",
-      tone: (bar.className.match(/tone-(\w+)/) || [])[1],
+      tone: ((bar.getAttribute("class") || "").match(/tone-(\w+)/) || [])[1],
       leftOK: Math.abs(left - (start - from) * px) < 0.7,
       widthOK: Math.abs(width - want) <= 2.5,
       widened: width > (due - start + 1) * px + 1,
