@@ -83,18 +83,36 @@ export function attachDrag(app: HTMLElement, model: Model, ctx: DragContext) {
       const x0 = event.clientX;
       const y0 = event.clientY;
       let started = !touch;
+      // A long press on a bar arms a vertical drag toward the no-date zone; without it,
+      // vertical swipes keep scrolling the page as before.
+      let armed = false;
+      const armTimer = touch ? window.setTimeout(() => {
+        armed = true;
+        bar.classList.add("armed");
+      }, 300) : 0;
       let cancelled = false;
       let current: Candidate | null = null;
       let tip: HTMLElement | null = null;
+      let overNoDue = false;
+      // Once a touch drag is under way, block native vertical panning so a bar can be dropped
+      // into the no-date zone below the chart. Short vertical swipes are aborted before this.
+      const blockScroll = (e: TouchEvent) => {
+        if (started) e.preventDefault();
+      };
+      if (touch) document.addEventListener("touchmove", blockScroll, { passive: false });
 
       const cleanup = () => {
+        if (armTimer) window.clearTimeout(armTimer);
+        bar.classList.remove("armed");
         bar.removeEventListener("pointermove", move);
         bar.removeEventListener("pointerup", finish);
         bar.removeEventListener("pointercancel", cancel);
+        if (touch) document.removeEventListener("touchmove", blockScroll);
         tip?.remove();
         tip = null;
         bar.removeAttribute("transform");
         bar.classList.remove("dragging", "invalid");
+        app.querySelector(".no-due")?.classList.remove("drop-target");
         delete bar.dataset.dragTransform;
         clearDragAbort(abort);
         try {
@@ -118,9 +136,20 @@ export function attachDrag(app: HTMLElement, model: Model, ctx: DragContext) {
         if (cancelled) return;
         const dx = pointerEvent.clientX - x0;
         const dy = pointerEvent.clientY - y0;
+        // Is the pointer over the "no date" zone below the chart? Dragging there clears the date.
+        const zone = app.querySelector<HTMLElement>(".no-due");
+        const zoneRect = zone?.getBoundingClientRect();
+        overNoDue = Boolean(zoneRect && pointerEvent.clientX >= zoneRect.left &&
+          pointerEvent.clientX <= zoneRect.right && pointerEvent.clientY >= zoneRect.top &&
+          pointerEvent.clientY <= zoneRect.bottom);
+        // On phones the list may sit just below the viewport: the bottom edge acts as a
+        // drop target once the bar has been armed by a long press.
+        if (!overNoDue && armed && pointerEvent.clientY >= window.innerHeight - 40) overNoDue = true;
+
         if (!started) {
           if (Math.max(Math.abs(dx), Math.abs(dy)) < TOUCH_SLOP) return;
-          if (Math.abs(dy) > Math.abs(dx)) {
+          // A vertical swipe normally scrolls the page; allow it only when it aims at the drop zone.
+          if (Math.abs(dy) > Math.abs(dx) && !overNoDue && !armed) {
             abort();
             return;
           }
@@ -150,17 +179,23 @@ export function attachDrag(app: HTMLElement, model: Model, ctx: DragContext) {
         const transform = `translate(${translateX.toFixed(1)} ${baseY.toFixed(1)}) scale(${scaleX.toFixed(4)} 1)`;
         bar.setAttribute("transform", transform);
         bar.dataset.dragTransform = transform;
-        bar.classList.toggle("invalid", Boolean(current.reason));
+        bar.classList.toggle("invalid", !overNoDue && Boolean(current.reason));
+        zone?.classList.toggle("drop-target", overNoDue);
         const range = rangeText(current.startMin, current.endMin, Boolean(row.task.due?.time));
-        tip.textContent = current.reason ? `${range} · ${current.reason}` : range;
-        tip.classList.toggle("invalid", Boolean(current.reason));
+        tip.textContent = overNoDue ? ctx.t.dropToNoDue : current.reason ? `${range} · ${current.reason}` : range;
+        tip.classList.toggle("invalid", !overNoDue && Boolean(current.reason));
         tip.style.left = `${pointerEvent.clientX + 14}px`;
         tip.style.top = `${pointerEvent.clientY - 34}px`;
       };
 
       const finish = () => {
         const result = current;
+        const clearDate = overNoDue && started;
         cleanup();
+        if (clearDate) {
+          void clearDue(row, ctx);
+          return;
+        }
         if (!started || !result || result.reason) {
           if (result?.reason) void nt.ui.toast(result.reason);
           else ctx.onSelect(row.task.id);
@@ -178,6 +213,21 @@ export function attachDrag(app: HTMLElement, model: Model, ctx: DragContext) {
       bar.addEventListener("pointerup", finish);
       bar.addEventListener("pointercancel", cancel);
     });
+  }
+}
+
+/** Drops a dated bar back into the "no date" zone: clear start and due in one write. */
+async function clearDue(row: Row, ctx: DragContext) {
+  const patch: Extract<PluginOp, { op: "task.update" }> = {
+    op: "task.update", id: row.task.id, due: null, start: null, start_time: null,
+  };
+  try {
+    await nt.apply([patch]);
+    void nt.ui.toast(ctx.t.movedToNoDue(row.task.title));
+    ctx.refresh();
+  } catch (error) {
+    const reason = error instanceof Error ? error.message : String(error);
+    void nt.ui.toast(ctx.t.errWrite(reason));
   }
 }
 

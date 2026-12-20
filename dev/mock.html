@@ -232,6 +232,7 @@
                 else task.start_time = op.start_time;
               }
               if (op.due !== undefined) task.due = op.due;
+              if (op.folder_id !== undefined) task.folder_id = op.folder_id;
             }
           }
         },
@@ -268,6 +269,16 @@
       // A save from the old build that only had the single showDone switch.
       if (params.has("legacy")) {
         window.nt.storage._v["gantt-params"] = { tick: "week", custom: 7, row: "normal", showDone: false };
+      }
+      // ?tone=auto|follow|classic presets the status-colour choice for tests.
+      if (params.has("tone")) {
+        const saved = window.nt.storage._v["gantt-params"] ?? { tick: "week", custom: 7, row: "normal", show: {} };
+        window.nt.storage._v["gantt-params"] = { ...saved, toneTheme: params.get("tone") };
+      }
+      // ?nodue=0 hides the "no date" section from the start.
+      if (params.has("nodue")) {
+        const saved = window.nt.storage._v["gantt-params"] ?? { tick: "week", custom: 7, row: "normal", show: {} };
+        window.nt.storage._v["gantt-params"] = { ...saved, showNoDue: params.get("nodue") === "1" };
       }
     </script>
     <!--INJECT_PLUGIN-->

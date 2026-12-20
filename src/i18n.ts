@@ -48,7 +48,7 @@ export function text(lang: "zh" | "en") {
     toneLabel: zh ? "四态配色" : "Status colours",
     toneAuto: zh ? "自动" : "Auto",
     toneFollow: zh ? "跟随主题" : "Follow theme",
-    toneClassic: zh ? "保持默认" : "Classic",
+    toneClassic: zh ? "默认" : "Default",
     toneAutoHint: zh ? "自动：未设主题时保持现在的配色" : "Auto: keep classic colours until a theme is set",
     rowCompact: zh ? "紧凑" : "Compact",
     rowNormal: zh ? "标准" : "Normal",
@@ -59,6 +59,7 @@ export function text(lang: "zh" | "en") {
     showTodo: zh ? "显示未开始" : "Show not started",
     showOverdue: zh ? "显示已逾期" : "Show overdue",
     showRepeat: zh ? "显示重复事项" : "Show repeating tasks",
+    showNoDue: zh ? "显示未设日期" : "Show tasks with no date",
     axisTasks: zh ? "事项" : "Tasks",
     axisTime: zh ? "时间轴" : "Timeline",
     scrollbar: zh ? "横向滚动条" : "Horizontal scrollbar",
@@ -92,6 +93,12 @@ export function text(lang: "zh" | "en") {
     filteredSub: zh ? "在「参数」里打开要显示的内容" : "Turn something back on in Options",
     repeatsHint: zh ? "重复事项（显示当前这一次）" : "Repeating task (this occurrence)",
     noDue: zh ? "未设日期" : "No date",
+    noDueHint: zh ? "拖到图上安排日期；手机上长按后拖动" : "Drag onto the chart to set a date; long-press on phones",
+    dropScheduled: (slot: string) =>
+      zh ? `已安排到 ${slot}，可撤销` : `Scheduled for ${slot}; undo available`,
+    dropToNoDue: zh ? "松手移到「未设日期」" : "Release to move to No date",
+    movedToNoDue: (title: string) =>
+      zh ? `「${title}」已移回未设日期，可撤销` : `"${title}" moved back to No date; undo available`,
     rescheduled: (range: string) =>
       zh ? `已改到 ${range}，可撤销` : `Moved to ${range}; undo available`,
     errStartAfterDue: zh ? "开始不能晚于截止，已弹回" : "Start cannot be after due; reverted",

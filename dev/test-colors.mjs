@@ -54,11 +54,11 @@ const expectedFill = (page, expr) =>
     return value;
   }, expr);
 
-// 1) Default auto with no user theme: folder colours apply, four states keep the classic chart colours.
+// 1) Default (classic) with no user theme: folder colours apply, four states keep the chart colours.
 {
   const page = await open("?root=1&colors=1");
   const info = await infoOf(page);
-  check("auto resolves to classic when no theme is set", info.mode === "classic", info.mode);
+  check("default is classic with no user theme", info.mode === "classic" && info.stored === null, JSON.stringify({ mode: info.mode, stored: info.stored }));
   check(
     "folder bands use their own colour, no even/odd alternation",
     info.bands.length === 3 &&
@@ -88,13 +88,13 @@ const expectedFill = (page, expr) =>
   await page.close();
 }
 
-// 2) With a user theme, auto follows semantic variables for all four states; folder colours stay folder-owned.
+// 2) With an explicit "auto" choice and a user theme, all four states follow semantic variables.
 {
   const plain = await open("?root=1&colors=1");
   const before = await infoOf(plain);
   await plain.close();
 
-  const page = await open("?root=1&colors=1&accent=1");
+  const page = await open("?root=1&colors=1&accent=1&tone=auto");
   const info = await infoOf(page);
   check("auto resolves to follow when prefs.accent is set", info.mode === "follow", info.mode);
   const expectations = {
@@ -127,11 +127,9 @@ const expectedFill = (page, expr) =>
   const page = await open("?root=1");
   await page.locator(".params-btn").click();
   await page.waitForTimeout(260);
-  check(
-    "options offer auto / follow / classic with the auto hint",
-    (await page.locator('.params-pop .chip[data-tone-theme]').count()) === 3 &&
-      ((await page.locator(".params-pop .pop-note").textContent()) ?? "").includes("未设主题"),
-  );
+  check("options offer auto / follow / default (classic)", (await page.locator('.params-pop .chip[data-tone-theme]').count()) === 3);
+  const defaultLabel = await page.locator('.params-pop .chip[data-tone-theme="classic"]').textContent();
+  check("classic chip is labelled 默认", (defaultLabel || "").trim() === "默认", defaultLabel);
   await page.locator('.params-pop .chip[data-tone-theme="follow"]').click();
   await page.waitForTimeout(320);
   let info = await infoOf(page);
@@ -153,14 +151,14 @@ const expectedFill = (page, expr) =>
 
   const legacy = await open("?root=1&legacy=1");
   const legacyInfo = await infoOf(legacy);
-  check("old saves without the new field default to auto", legacyInfo.mode === "classic" && legacyInfo.stored === null, JSON.stringify({ mode: legacyInfo.mode, stored: legacyInfo.stored }));
+  check("old saves without the new field default to classic", legacyInfo.mode === "classic" && legacyInfo.stored === null, JSON.stringify({ mode: legacyInfo.mode, stored: legacyInfo.stored }));
   await legacy.close();
 }
 
 // 4) Dark scheme keeps folder colours and derives darker status tints from the same variables.
 {
-  const light = await open("?root=1&colors=1&accent=1");
-  const dark = await open("?root=1&colors=1&accent=1&dark=1");
+  const light = await open("?root=1&colors=1&accent=1&tone=auto");
+  const dark = await open("?root=1&colors=1&accent=1&tone=auto&dark=1");
   const l = await infoOf(light);
   const d = await infoOf(dark);
   check(

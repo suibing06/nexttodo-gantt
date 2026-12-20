@@ -14,6 +14,8 @@ export interface Params {
   show: ShowFilter;
   /** Whether the four status colours follow the user's theme: auto detects a chosen theme. */
   toneTheme: ToneTheme;
+  /** Show the "no date" section listing tasks without a due date; on by default. */
+  showNoDue: boolean;
 }
 
 /** Row pitch in pixels for each height preset (bar height = pitch − 10). */
@@ -32,7 +34,8 @@ export const PARAMS_DEFAULT: Params = {
   custom: 7,
   row: "normal",
   show: SHOW_DEFAULT,
-  toneTheme: "auto",
+  toneTheme: "classic",
+  showNoDue: true,
 };
 
 const KEY = "gantt-params";
@@ -58,6 +61,7 @@ function normalize(saved: unknown): Params {
     toneTheme: TONE_THEMES.includes(s.toneTheme as ToneTheme)
       ? (s.toneTheme as ToneTheme)
       : PARAMS_DEFAULT.toneTheme,
+    showNoDue: flag(s.showNoDue, PARAMS_DEFAULT.showNoDue),
     show: {
       done: flag(show.done, legacyDone),
       doing: flag(show.doing, SHOW_DEFAULT.doing),

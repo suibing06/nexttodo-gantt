@@ -156,6 +156,24 @@ export function createOptionsCard(params: Params, t: Text, narrow: boolean, call
     list.append(row);
   }
   showGroup.append(list);
+
+  const noDueRow = el("div", `tone-row${params.showNoDue ? "" : " off"}`);
+  noDueRow.dataset.tone = "no-due";
+  const noDueToggle = el("button", `switch${params.showNoDue ? " on" : ""}`);
+  noDueToggle.type = "button";
+  noDueToggle.dataset.tone = "no-due";
+  noDueToggle.setAttribute("role", "switch");
+  noDueToggle.setAttribute("aria-checked", String(params.showNoDue));
+  noDueToggle.setAttribute("aria-label", t.showNoDue);
+  const noDueTrack = el("span", "switch-track");
+  noDueTrack.append(el("i", "switch-knob"));
+  noDueToggle.append(noDueTrack);
+  noDueToggle.addEventListener("click", () => {
+    callbacks.onChange({ ...params, showNoDue: !params.showNoDue });
+  });
+  noDueRow.append(el("span", "tone-name", t.showNoDue), noDueToggle);
+  showGroup.append(noDueRow);
+
   pop.append(showGroup);
   return pop;
 }

@@ -93,7 +93,7 @@ export interface BuildOptions {
 }
 
 type FolderRow = Data["folders"][number];
-const NONE = "__none";
+export const NONE = "__none";
 
 /** Status → tone. Overdue wins over the base state; a paused task is never chased as late. */
 export function toneOf(task: Task & { status: Status }, today: number): Tone {

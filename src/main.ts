@@ -15,6 +15,7 @@ import { watchAxis } from "./render/axis.js";
 import { attachDrag } from "./interaction/drag.js";
 import { attachTouch } from "./interaction/gesture.js";
 import { attachSelection } from "./interaction/select.js";
+import { attachNoDueDrop } from "./interaction/drop-no-due.js";
 import "./style.css";
 
 const app = document.querySelector<HTMLElement>("#app")!;
@@ -120,12 +121,18 @@ function noDue(tasks: Model["undated"], t: Text): HTMLElement | null {
   heading.textContent = `${t.noDue} · ${tasks.length}`;
   const list = document.createElement("div");
   list.className = "no-due-list";
+  const hint = document.createElement("p");
+  hint.className = "no-due-hint";
+  hint.textContent = t.noDueHint;
   for (const task of tasks) {
     const row = document.createElement("nt-task");
+    row.className = "no-due-task";
     row.setAttribute("task", task.id);
+    row.setAttribute("data-task", task.id);
+    row.setAttribute("tabindex", "0");
     list.append(row);
   }
-  section.append(heading, list);
+  section.append(heading, hint, list);
   return section;
 }
 
@@ -413,7 +420,7 @@ function paint() {
   } else {
     sections.push(emptyState(t, model.hidden > 0));
   }
-  const undated = noDue(model.undated, t);
+  const undated = params.showNoDue ? noDue(model.undated, t) : null;
   if (undated) sections.push(undated);
   app.replaceChildren(...sections);
 
@@ -453,6 +460,11 @@ function paint() {
       void draw();
     },
     refresh: () => void draw(),
+  });
+  attachNoDueDrop(app, {
+    model, px, baseMin: model.from * 1440,
+    snapMinutes: hourView ? HOUR_SNAP_MINUTES : 1440,
+    t, refresh: () => void draw(),
   });
   watchDay();
 }

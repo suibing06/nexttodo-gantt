@@ -5,7 +5,7 @@
     "en": "A gantt with a top time ruler: folder bands, named status bars, per-status and repeating filters, drag to reschedule."
   },
   "author": { "name": "suibing06", "url": "https://github.com/suibing06" },
-  "version": "2.1.0",
+  "version": "2.2.0",
   "api": "1.2",
   "categories": ["view", "tool"],
   "icon": "icon.svg",

@@ -12,7 +12,7 @@ Calendar tints sit over the bands: **weekends** are pale grey, **statutory holid
 
 Task dependencies come straight from `nt.data().dependencies`: faint **orthogonal** wires under the bars (no Bézier curves). Clicking a task highlights its whole upstream and downstream chain while the rest stay faint; clicking blank space clears the selection. Edges whose other end is outside the current scope or hidden by a filter are not drawn. When there are too many, all wires are hidden with a hint, and selecting a task draws only that chain.
 
-Folder bands now use each folder's **own colour** (a preset name or a custom `#rrggbb`), deriving a pale background and a readable title colour; uncoloured folders and Ungrouped use a neutral grey instead of alternating blue/violet. The four status colours are controlled by Options → Status colours: **Auto** (default) keeps the classic chart colours until a theme is set, then follows `--nt-success / --nt-warn / --nt-primary / --nt-error`; Follow theme and Classic are explicit overrides. Folder bands always use folder colours and ignore this switch.
+Folder bands now use each folder's **own colour** (a preset name or a custom `#rrggbb`), deriving a pale background and a readable title colour; uncoloured folders and Ungrouped use a neutral grey instead of alternating blue/violet. The four status colours are controlled by Options → Status colours: **Default** keeps the classic chart colours regardless of theme and is the initial choice; Auto keeps them until a theme is set, then follows `--nt-success / --nt-warn / --nt-primary / --nt-error`; Follow theme always follows. Folder bands always use folder colours and ignore this switch.
 
 A bar spans from start to due date, as wide as its days; when a task has clock times the bar covers those exact minutes (`09:00` to `10:00` fills the `09:00-10:00` slot) — without a start date it begins at 00:00 of the due day, and without a due time it runs to the end of the due day (24:00). The task name sits inside the bar, and short bars widen so their name still fits (then the right edge is no longer exact — hover shows the real dates and times, e.g. `2026-12-21 → 2026-12-27`, `2026-12-20 09:00 → 2026-12-20 10:00`). Bars follow status: **done** (green), **in progress** (amber), **not started** (blue), **overdue** (red). A repeating task draws its current occurrence, and its tooltip says so.
 
@@ -24,7 +24,7 @@ A bar spans from start to due date, as wide as its days; when a task has clock t
 |---|---|---|
 | Time scale | Auto / Hourly / Daily / Weekly / Monthly / Yearly / Custom | Auto picks by span: ≤14 days daily, ≤70 weekly, ≤400 monthly, longer yearly. Hourly gives each hour 80 px (scrolls sideways; see Using it). Custom sets a tick every 1–365 days (− / + or type it) |
 | Row height | Compact / Normal / Roomy | Row pitch 26 / 32 / 40 px (bar height 16 / 22 / 30); on phones 38 / 44 / 52 px (bars 28 / 34 / 42), so bars stay at least 28 px tall and names at least 12 px |
-| Status colours | Auto / Follow theme / Classic | Auto (default) keeps the classic chart colours until a theme is set, then follows `--nt-success/warn/primary/error`; the other two are explicit overrides. Folder bands always use folder colours |
+| Status colours | Default / Auto / Follow theme | Default (initial choice) always keeps the classic chart colours; Auto keeps them until a theme is set, then follows `--nt-success/warn/primary/error`; Follow theme always follows. Folder bands always use folder colours |
 | Show | Done / In progress / Not started / Overdue / Repeating, each on or off | Five independent switches: off draws none of that kind and mutes its row. Dropped tasks count as done. Repeating tasks are their own kind: off hides all of them; when on they still obey the status switches (an overdue repeating task needs both Overdue and Repeating on). Repeating is marked with a hollow ring instead of a tone dot |
 
 ![Options card: seven time scales, three row heights and five show switches (four statuses plus repeating)](screenshots/03-options-zh.png)
@@ -37,7 +37,9 @@ A bar spans from start to due date, as wide as its days; when a task has clock t
 - **Phone panning**: swipe sideways on the ruler or empty plot to pan the timeline with inertia after release; swipe vertically to scroll the page instead (the first 8 px lock the direction, so the two never hijack each other). Dragging a bar never pans the timeline at the same time.
 - **Today focus**: a phone opens (with Auto time scale) in today focus — today centred, 32 px per day, a readable daily view you can drag or pinch from. Changing any option returns to focus; the Today button recentres on today at the current zoom (in Hourly mode it brings today's midnight to the left rail so the Today flag is on screen).
 - **Phone landscape**: rotating redraws the chart, keeps the ruler on top and keeps the current zoom.
-- Tasks with no due date are listed under "No date" below the chart and follow the same show switches.
+- Tasks with no due date are listed under "No date" below the chart by default; turn off Options → Show → "Show tasks with no date" to hide that section.
+- **Drag an undated task onto the chart**: press its name and drop it on a day to set its due date (it leaves the "No date" list and becomes a one-slot bar). The folder band you drop on becomes its folder; gaps between bands leave it unchanged. Day/week/month scales snap to whole days, hourly snaps to 15 minutes and keeps the time. On a phone, **long-press ~0.3 s** first (a short swipe still scrolls the page); dropping outside the timeline cancels without writing.
+- **Changed your mind? Drag it back**: drag any bar down onto the "No date" zone to clear its start and due (and any time), returning it to the undated list with its folder unchanged; the zone highlights while you drag. On a phone, **long-press ~0.3 s** first (a short swipe still scrolls), then drag to the bottom edge of the screen.
 - When all five kinds are switched off, the chart area says nothing matches the filter and points to Options, instead of falsely claiming nothing is scheduled.
 - Every colour is mixed from NextTodo theme variables, so light/dark, theme colours and language all follow; every string exists in Chinese and English.
 
@@ -52,7 +54,7 @@ The source is split by responsibility: `src/model.ts` is the pure data model, `s
 | `npm run dev` | Rebuilds on change for NextTodo's developer mode |
 | `npm run build` | Type-checks and makes `dist/plugin.zip` |
 | `npm run check -- --strict` | Strict check against the community list's rules |
-| `npm test` | Builds, then runs browser tests against the mock host (ruler and bar geometry, drag, seven scales including hourly slots and timed drags, calendar tints and fallback, dependency highlighting and density guard, folder and status colours, virtual rows and transform drag, five show switches and migration of old saves, desktop scrollbar/wheel/pan, phone portrait/landscape/rotation and pinching into the hourly tier) |
+| `npm test` | Builds, then runs browser tests against the mock host (ruler and bar geometry, drag and dropping undated tasks onto the chart, seven scales including hourly slots and timed drags, calendar tints and fallback, dependency highlighting and density guard, folder and status colours, virtual rows and transform drag, show switches plus the no-date switch and migration of old saves, desktop scrollbar/wheel/pan, phone portrait/landscape/rotation and pinching into the hourly tier) |
 
 `dev/` holds mock data and scripts for local browser testing; it is not packaged.
 
@@ -68,5 +70,5 @@ The source is split by responsibility: `src/model.ts` is the pure data model, `s
 - Holiday and make-up-day marks need a NextTodo supporting API 1.2; without that interface only weekends are tinted and one notice is shown — no invented holidays. Changing the account's holiday region refreshes the cache.
 - Phone pinch zoom and panning last for the current session only and are not saved; changing any option in the phone options sheet returns to the today-focus scale.
 - Dependency wires only connect tasks currently on the chart; above 30 edges or 2.5 edges per task they are hidden by default, and selection draws at most 60 chain edges. For the full graph (including cycles), use the folder page's Graph view.
-- In Follow theme mode the done colour is `--nt-success`; in the current built-in theme it may be the same blue as the primary colour rather than green. That is the theme's definition; pick Classic to keep green.
+- In Follow theme mode the done colour is `--nt-success`; in the current built-in theme it may be the same blue as the primary colour rather than green. That is the theme's definition; the default "Default" mode keeps green.
 - Only rows near the viewport are rendered as SVG elements; dependencies only connect rows currently rendered. Scrolling refills them, while the full dataset always stays in the model.

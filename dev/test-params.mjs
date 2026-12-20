@@ -184,11 +184,16 @@ const barH = await page.evaluate(() => parseFloat(document.querySelector(".bar")
 check("compact row height is 16px", barH === 16, String(barH));
 check("row height persisted", (await stored())?.row === "compact");
 
-// show filter: five independent switches (done / doing / todo / overdue / repeating)
+// show filter: five independent switches (done / doing / todo / overdue / repeating) plus the no-date switch
 check(
-  "five show switches: four statuses plus repeating, all on by default",
-  (await page.locator(".params-pop .tone-row .switch").count()) === 5 &&
-    (await page.locator('.params-pop .tone-row .switch[aria-checked="true"]').count()) === 5,
+  "six show switches: four statuses, repeating and no-date, all on by default",
+  (await page.locator(".params-pop .tone-row .switch").count()) === 6 &&
+    (await page.locator('.params-pop .tone-row .switch[aria-checked="true"]').count()) === 6,
+);
+check(
+  "no-date switch has its own row and is on by default",
+  (await page.locator('.params-pop .tone-row[data-tone="no-due"] .switch[aria-checked="true"]').count()) === 1 &&
+    (await page.locator(".no-due").count()) === 1,
 );
 check(
   "each status row has its tone dot and repeating has its own dot",
@@ -233,6 +238,22 @@ check("options card stays open while everything is filtered out", (await count("
 await page.locator('.params-pop .switch[data-tone="done"]').click();
 await settle();
 check("turning done back on restores its 3 bars", (await count(".bar")) === 3 && (await count(".bar.tone-done")) === 3 && (await count(".board")) === 1, String(await count(".bar")));
+
+// no-date switch: hides the undated section without touching the bars, and persists
+await page.locator('.params-pop .switch[data-tone="no-due"]').click();
+await settle();
+check(
+  "turning no-date off hides the section and persists",
+  (await count(".no-due")) === 0 && (await count(".bar")) === 3 && (await stored())?.showNoDue === false,
+  JSON.stringify({ section: await count(".no-due"), stored: (await stored())?.showNoDue }),
+);
+// The undated sample tasks are "doing"/"todo", so bring those statuses back first.
+await page.locator('.params-pop .switch[data-tone="doing"]').click();
+await page.locator('.params-pop .switch[data-tone="todo"]').click();
+await settle();
+await page.locator('.params-pop .switch[data-tone="no-due"]').click();
+await settle();
+check("turning no-date back on restores the section", (await count(".no-due")) === 1 && (await stored())?.showNoDue === true);
 
 // close
 await page.locator(".params-pop .pop-close").click();
@@ -285,12 +306,27 @@ check(
 await page3.locator(".params-btn").click();
 await page3.waitForTimeout(260);
 check(
-  "old save leaves the other four switches on",
+  "old save leaves the other four switches on and no-date on",
   (await page3.locator('.params-pop .switch[data-tone="done"]').getAttribute("aria-checked")) === "false" &&
-    (await page3.locator('.params-pop .switch[aria-checked="true"]').count()) === 4,
+    (await page3.locator('.params-pop .switch[aria-checked="true"]').count()) === 5 &&
+    (await page3.locator(".no-due").count()) === 1,
   String(await page3.locator('.params-pop .switch[aria-checked="true"]').count()),
 );
 await page3.close();
+
+// a saved showNoDue:false keeps the section hidden on the next open
+const page4 = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+page4.on("pageerror", (e) => errors.push(`nodue: ${e.message}`));
+await page4.goto(`${BASE}/dev/test.html?root=1&nodue=0`, { waitUntil: "networkidle" });
+await page4.waitForTimeout(320);
+check("saved showNoDue:false hides the section on load", (await page4.locator(".no-due").count()) === 0);
+await page4.locator(".params-btn").click();
+await page4.waitForTimeout(260);
+check(
+  "saved showNoDue:false shows an off switch",
+  (await page4.locator('.params-pop .switch[data-tone="no-due"]').getAttribute("aria-checked")) === "false",
+);
+await page4.close();
 
 check("no page errors", errors.length === 0, errors.join(" | "));
 
